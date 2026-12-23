@@ -10,3 +10,32 @@ not affiliated with, supported by or endorsed by the OpenPanel project.
 
 Differences from upstream: the workflows in `.github/workflows` are removed. No
 application code is changed.
+
+## Images
+
+`ghcr.io/code2coffee/openpanel-api` and `ghcr.io/code2coffee/openpanel-dashboard`,
+linux/amd64. The worker is the api image run with `ROLE=worker`, as in
+`self-hosting/docker-compose.template.yml`.
+
+Tags are `<version>` and `<version>-<short commit>`. There is no `latest`. The
+`<version>` tag is written once; a later build of the same version is published
+only under its own commit tag.
+
+## Upgrading to a new upstream release
+
+```bash
+git switch -c sync/v3.41.0 main
+.github/c2c/sync-upstream.sh v3.41.0
+git push -u origin sync/v3.41.0        # open a pull request, merge it
+gh workflow run c2c-images.yml --ref main
+gh workflow run c2c-upgrade-rehearsal.yml --ref main
+```
+
+Merge the pull request with a merge commit, not a squash, so that the upstream
+tag stays an ancestor of `main` and the next sync merges cleanly.
+
+The script removes every workflow that is not named `c2c-*`, so upstream's
+publishing workflows do not come back. Do not push upstream's tags here.
+
+The rehearsal upgrades from 2.3.0. It checks the image it is given against that
+starting point, not against the release you are running now.

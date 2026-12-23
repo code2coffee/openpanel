@@ -25,7 +25,10 @@ env:
   IMAGE_PREFIX: ghcr.io/code2coffee/openpanel
 
 jobs:
+  # Only dispatches and pushes to this repository's branches start this workflow;
+  # pull requests, from forks included, never do.
   prepare:
+    if: github.repository == 'code2coffee/openpanel'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -175,7 +178,8 @@ jobs:
             docker pull -q "$image:$TAG"
             digest="$(digest_of "$image:$TAG")"
             compressed="$(docker buildx imagetools inspect "$image@$digest" --raw | jq '[.layers[].size] | add + 0')"
-            unpacked="$(docker image inspect "$image:$TAG" --format '{{.Size}}')"
+            # .Size is the compressed size on a containerd image store, so add up the layers.
+            unpacked="$(docker history --human=false --format '{{.Size}}' "$image:$TAG" | awk '{s+=$1} END {print s}')"
             platform="$(docker image inspect "$image:$TAG" --format '{{.Os}}/{{.Architecture}}')"
             labels="$(docker image inspect "$image:$TAG" --format '{{json .Config.Labels}}')"
             test "$platform" = linux/amd64
