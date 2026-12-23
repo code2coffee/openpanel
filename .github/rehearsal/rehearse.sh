@@ -69,7 +69,7 @@ secret() { local value; value="$(openssl rand -hex "$1")"; echo "::add-mask::$va
 pg() { compose exec -T op-db psql -U postgres -v ON_ERROR_STOP=1 -tAc "$1"; }
 pg_table() { compose exec -T op-db psql -U postgres -c "$1"; }
 ch() { compose exec -T op-ch clickhouse-client -q "$1"; }
-redis() { compose exec -T op-kv redis-cli "$@"; }
+redis() { compose exec -T op-kv redis-cli --no-auth-warning -a "$REDIS_PASSWORD" "$@"; }
 # The proxy publishes no host port: something else may hold 443 on a runner.
 curlk() { curl -skS --max-time 60 --connect-to "$DOMAIN:443:$PROXY_IP:443" "$@"; }
 find_proxy() {
@@ -206,10 +206,16 @@ say "- listening on 80/443 before the rehearsal: $(sudo ss -ltnpH '( sport = :80
 COOKIE_SECRET="$(secret 32)"
 PASSWORD="Pw-$(secret 12)"
 ENCRYPTION_KEY="$(secret 32)"
-SECRETS=("$COOKIE_SECRET" "$PASSWORD" "$ENCRYPTION_KEY")
+REDIS_PASSWORD="$(secret 24)"
+SECRETS=("$COOKIE_SECRET" "$PASSWORD" "$ENCRYPTION_KEY" "$REDIS_PASSWORD")
+REDIS_URL="redis://:$REDIS_PASSWORD@op-kv:6379"
 EMAIL=owner@example.test
 
-cp "$REPO_ROOT"/self-hosting/clickhouse/{clickhouse-config.xml,clickhouse-user-config.xml,init-db.sh} "$WORK/clickhouse/"
+# ClickHouse is configured by directory mounts that both versions share.
+mkdir -p "$WORK/clickhouse/config.d" "$WORK/clickhouse/users.d"
+cp "$REPO_ROOT/self-hosting/clickhouse/clickhouse-config.xml" "$WORK/clickhouse/config.d/"
+cp "$REPO_ROOT/self-hosting/clickhouse/clickhouse-user-config.xml" "$WORK/clickhouse/users.d/"
+echo 'CREATE DATABASE IF NOT EXISTS openpanel;' >"$WORK/clickhouse/1_init-db.sql"
 cp "$HERE/Caddyfile" "$WORK/caddy/Caddyfile"
 cp "$HERE/proxy.yml" "$WORK/proxy.yml"
 sed -E "s#(openpanel-(api|dashboard)):[0-9.]+\$#\1:$VERSION#" "$HERE/compose.v3.yml" >"$WORK/docker-compose.v3.yml"
@@ -218,7 +224,7 @@ sed -E "s#(openpanel-(api|dashboard)):[0-9.]+\$#\1:$VERSION#" "$HERE/compose.v3.
 env_value() { sed -i "s|\"\$$1\"|\"$2\"|" "$WORK/.env"; }
 cp "$HERE/$OLD_VERSION/env.template" "$WORK/.env"
 DATABASE_URL='postgresql://postgres:postgres@op-db:5432/postgres?schema=public'
-env_value REDIS_URL redis://op-kv:6379
+env_value REDIS_URL "$REDIS_URL"
 env_value CLICKHOUSE_URL http://op-ch:8123/openpanel
 env_value DATABASE_URL "$DATABASE_URL"
 env_value DATABASE_URL_DIRECT "$DATABASE_URL"
@@ -233,14 +239,16 @@ GOOGLE_REDIRECT_URI=$API/oauth/google/callback
 GITHUB_CLIENT_ID=Iv1.rehearsal
 GITHUB_CLIENT_SECRET=rehearsal-not-a-secret
 GITHUB_REDIRECT_URI=$API/oauth/github/callback"
-printf '\nDISABLE_PING=true\n%s\n' "$OAUTH_ENV" >>"$WORK/.env"
+printf '\nDISABLE_PING=true\nREDIS_PASSWORD=%s\n%s\n' "$REDIS_PASSWORD" "$OAUTH_ENV" >>"$WORK/.env"
 cp "$WORK/.env" "$WORK/env.old"
 sed -E "s#(lindesvard/openpanel-(api|dashboard|worker)):2\$#\1:$OLD_VERSION#; s#\\\$OP_WORKER_REPLICAS#1#" \
   "$HERE/$OLD_VERSION/docker-compose.template.yml" |
-  python3 -I -c 'import sys; print(sys.stdin.read().replace("    ports:\n      - \"80:80\"\n      - \"443:443\"\n", ""), end="")' >"$WORK/docker-compose.old.yml"
+  python3 -I "$HERE/adapt_old_compose.py" >"$WORK/docker-compose.old.yml"
 
 # What the operator types into the environment panel for the new compose.
 cat >"$WORK/v3.env" <<ENV
+REDIS_PASSWORD=$REDIS_PASSWORD
+REDIS_URL=$REDIS_URL
 POSTGRES_PASSWORD=postgres
 DATABASE_URL=$DATABASE_URL
 DATABASE_URL_DIRECT=$DATABASE_URL
@@ -262,6 +270,8 @@ started=$(now)
 compose up -d --wait --wait-timeout 600 || die "$OLD_VERSION never became healthy"
 took "$OLD_VERSION first start, migrations included" "$started"
 find_proxy
+expect_eq "Redis refuses a client without the password" "NOAUTH Authentication required." "$(compose exec -T op-kv redis-cli ping | tr -d '\r')"
+if compose exec -T op-api env | grep -q '^ENCRYPTION_KEY='; then fail "$OLD_VERSION already has ENCRYPTION_KEY"; else pass "$OLD_VERSION runs without ENCRYPTION_KEY"; fi
 say "Code migrations recorded: $(pg 'SELECT count(*) FROM __code_migrations')"
 PRISMA_OLD="$(pg 'SELECT count(*) FROM _prisma_migrations')"
 say "Prisma migrations recorded: $PRISMA_OLD"
@@ -377,7 +387,7 @@ took "op-worker and op-dashboard healthy" "$started"
 find_proxy
 
 section "verify"
-say "Inline configs inside the containers:"
+say "The inline config inside the container:"
 config_json="$(compose config --format json)"
 check_config() { # service config target
   local expected actual
@@ -385,20 +395,14 @@ check_config() { # service config target
   actual="$(compose exec -T "$1" cat "$3")"
   expect_eq "$2 at $3 matches the compose content" "$(sha256sum <<<"$expected" | cut -c1-12)" "$(sha256sum <<<"$actual" | cut -c1-12)"
 }
-check_config op-ch ch_config /etc/clickhouse-server/config.d/op-config.xml
-check_config op-ch ch_user_config /etc/clickhouse-server/users.d/op-user-config.xml
-check_config op-ch ch_init_db /docker-entrypoint-initdb.d/init-db.sh
 check_config op-rp rp_bootstrap /etc/redpanda/.bootstrap.yaml
-say "- init-db.sh mode: $(compose exec -T op-ch stat -c '%a %U' /docker-entrypoint-initdb.d/init-db.sh)"
-if compose exec -T op-ch test -x /docker-entrypoint-initdb.d/init-db.sh; then pass "init-db.sh is executable"; else fail "init-db.sh is not executable"; fi
-
-# init-db.sh only runs on an empty volume, which an upgrade never has.
+# The init script only runs on an empty volume, which an upgrade never has.
 fresh() { docker compose -p fresh --project-directory "$WORK" --env-file "$WORK/v3.env" -f "$WORK/docker-compose.v3.yml" "$@"; }
 if fresh up -d --wait --wait-timeout 180 op-ch; then
-  expect_eq "init-db.sh creates the database on an empty volume" openpanel "$(fresh exec -T op-ch clickhouse-client -q "SELECT name FROM system.databases WHERE name='openpanel'")"
+  expect_eq "1_init-db.sql creates the database on an empty volume" openpanel "$(fresh exec -T op-ch clickhouse-client -q "SELECT name FROM system.databases WHERE name='openpanel'")"
   fresh logs --no-color op-ch | grep -i "init-db" | head -3 | block
 else
-  fail "a fresh op-ch with the inline configs never became healthy"
+  fail "a fresh op-ch with these mounts never became healthy"
   fresh logs --no-color --tail=40 op-ch
 fi
 fresh down -v >/dev/null 2>&1
