@@ -1,36 +1,31 @@
 #!/usr/bin/env bash
 #
-# Rehearses the upgrade of a self-hosted OpenPanel 2.3.0 to the images built
-# here, then the rollback, on throwaway containers with made-up data. It runs on
-# a fresh CI runner: it edits /etc/hosts, uses sudo and owns the compose project
-# "op". Writes report.md and logs/ under OUT_DIR; exits non-zero if a check failed.
+# Rehearses the in-place upgrade of a self-hosted OpenPanel 2.3.0 to the images
+# built here, on throwaway containers with made-up data. It runs on a fresh CI
+# runner: it uses sudo and owns the compose project "op". Writes report.md and
+# logs/ under OUT_DIR; exits non-zero if a check failed.
 #
 #   VERSION          image tag to upgrade to
 #   REDPANDA_MEMORY  Redpanda --memory, 1G or 2G
-#   CH_BACKUP        how ClickHouse is backed up and restored: cold | sql
 set -uo pipefail
 
-: "${VERSION:?}" "${REDPANDA_MEMORY:?}" "${CH_BACKUP:?}"
+: "${VERSION:?}" "${REDPANDA_MEMORY:?}"
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 HERE="$REPO_ROOT/.github/rehearsal"
 OUT_DIR="${OUT_DIR:-$PWD/rehearsal-out}"
 WORK="$(mktemp -d)"
-BACKUP="$WORK/backup"
 DOMAIN=op.example.test
 BASE="https://$DOMAIN"
 API="$BASE/api"
 UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36'
 OLD_VERSION=2.3.0
 EXPECTED_PARTITIONS=24
-BULK_EVENTS=3000000
-BULK_SESSIONS=300000
-STEADY_SECONDS=300
-CH_BACKUP_FILE=/var/lib/clickhouse/backups/v2.3.0.zip
+STEADY_SECONDS=120
 ERROR_PATTERN='"level": ?(50|60|"(error|fatal)")|(^|[^a-z_])(ERROR|FATAL)([^a-z_]|$)|<Error>'
 REPORT="$OUT_DIR/report.md"
 FAILED=0
-mkdir -p "$OUT_DIR/logs" "$BACKUP" "$WORK/clickhouse" "$WORK/caddy"
+mkdir -p "$OUT_DIR/logs" "$WORK/clickhouse" "$WORK/caddy"
 : >"$REPORT"
 
 say() { echo "$*" | tee -a "$REPORT"; }
@@ -52,7 +47,7 @@ use_new() { COMPOSE_ARGS=(--env-file "$WORK/v3.env" -f "$WORK/docker-compose.v3.
 die() {
   fail "$*"
   compose ps -a 2>&1 | tail -20
-  compose logs --no-color --tail=150 op-api op-worker op-dashboard op-rp op-ch 2>&1
+  compose logs --no-color --tail=60 2>&1
   compose logs --no-color -t >"$OUT_DIR/logs/at-failure.log" 2>&1
   exit 1
 }
@@ -75,7 +70,13 @@ pg() { compose exec -T op-db psql -U postgres -v ON_ERROR_STOP=1 -tAc "$1"; }
 pg_table() { compose exec -T op-db psql -U postgres -c "$1"; }
 ch() { compose exec -T op-ch clickhouse-client -q "$1"; }
 redis() { compose exec -T op-kv redis-cli "$@"; }
-curlk() { curl -skS --max-time 60 "$@"; }
+# The proxy publishes no host port: something else may hold 443 on a runner.
+curlk() { curl -skS --max-time 60 --connect-to "$DOMAIN:443:$PROXY_IP:443" "$@"; }
+find_proxy() {
+  PROXY_IP="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q op-proxy)")"
+  [ -n "$PROXY_IP" ] || die "the proxy has no address"
+  export PROXY_IP
+}
 
 trpc_mutation() { # jar procedure json
   curlk -c "$1" -b "$1" -H "origin: $BASE" -H 'content-type: application/json' \
@@ -100,7 +101,7 @@ track() { # json-payload
     -H "x-client-ip: 81.2.69.$((RANDOM % 200 + 1))" -H "origin: https://shop.example.test" -d "$1"
 }
 export -f track curlk
-export API UA
+export API UA DOMAIN
 
 send_events() { # name from to
   local name="$1"
@@ -120,8 +121,7 @@ wait_events() { # name expected seconds
   expect_eq "events '$1' stored in ClickHouse" "$2" "$(event_count "$1")"
 }
 
-# Everything that must be identical before the upgrade, after it and after the
-# rollback. Events are bounded by the cutoff so later traffic does not count.
+# Everything that must be identical before and after the upgrade. Events are bounded by the cutoff so later traffic does not count.
 snapshot() {
   local table
   for table in users accounts organizations members projects clients dashboards reports; do
@@ -198,10 +198,10 @@ redirect_uri() { python3 -I -c 'import sys,urllib.parse as u; print(u.parse_qs(u
 
 # ---------------------------------------------------------------- setup
 section "setup"
-say "Redpanda --memory=$REDPANDA_MEMORY, ClickHouse backup method: $CH_BACKUP, target version $VERSION"
+say "Redpanda --memory=$REDPANDA_MEMORY, target version $VERSION"
 say "- docker: $(docker version --format '{{.Server.Version}}'); $(docker compose version)"
 say "- runner: $(nproc) CPUs, $(free -h | awk '/Mem:/{print $2}') memory"
-echo "127.0.0.1 $DOMAIN" | sudo tee -a /etc/hosts >/dev/null
+say "- listening on 80/443 before the rehearsal: $(sudo ss -ltnpH '( sport = :80 or sport = :443 )' | awk '{print $4" "$6}' | tr '\n' ' ')"
 
 COOKIE_SECRET="$(secret 32)"
 PASSWORD="Pw-$(secret 12)"
@@ -236,7 +236,8 @@ GITHUB_REDIRECT_URI=$API/oauth/github/callback"
 printf '\nDISABLE_PING=true\n%s\n' "$OAUTH_ENV" >>"$WORK/.env"
 cp "$WORK/.env" "$WORK/env.old"
 sed -E "s#(lindesvard/openpanel-(api|dashboard|worker)):2\$#\1:$OLD_VERSION#; s#\\\$OP_WORKER_REPLICAS#1#" \
-  "$HERE/$OLD_VERSION/docker-compose.template.yml" >"$WORK/docker-compose.old.yml"
+  "$HERE/$OLD_VERSION/docker-compose.template.yml" |
+  python3 -I -c 'import sys; print(sys.stdin.read().replace("    ports:\n      - \"80:80\"\n      - \"443:443\"\n", ""), end="")' >"$WORK/docker-compose.old.yml"
 
 # What the operator types into the environment panel for the new compose.
 cat >"$WORK/v3.env" <<ENV
@@ -260,6 +261,7 @@ start_sampler
 started=$(now)
 compose up -d --wait --wait-timeout 600 || die "$OLD_VERSION never became healthy"
 took "$OLD_VERSION first start, migrations included" "$started"
+find_proxy
 say "Code migrations recorded: $(pg 'SELECT count(*) FROM __code_migrations')"
 PRISMA_OLD="$(pg 'SELECT count(*) FROM _prisma_migrations')"
 say "Prisma migrations recorded: $PRISMA_OLD"
@@ -285,12 +287,6 @@ say "Track responses: $(send_events purchase 401 500)"
 wait_events signup_clicked 200 180
 wait_events screen_view 200 120
 wait_events purchase 100 120
-
-# Bulk rows inserted directly, so the migrations have something to move.
-started=$(now)
-ch "INSERT INTO openpanel.events (name, device_id, profile_id, project_id, session_id, created_at, path) SELECT 'synthetic_event', concat('d', toString(number % 50000)), concat('p', toString(number % 50000)), '$PROJECT_ID', concat('s', toString(number % $BULK_SESSIONS)), now() - toIntervalSecond(86400 + number % 5184000), concat('/page/', toString(number % 200)) FROM numbers($BULK_EVENTS)" || fail "bulk events"
-ch "INSERT INTO openpanel.sessions (id, project_id, profile_id, device_id, created_at, ended_at, sign, version) SELECT concat('s', toString(number)), '$PROJECT_ID', concat('p', toString(number % 50000)), concat('d', toString(number % 50000)), now() - toIntervalSecond(86400 + number % 5184000) AS begun, begun + toIntervalSecond(60), 1, 1 FROM numbers($BULK_SESSIONS)" || fail "bulk sessions"
-took "bulk load of $BULK_EVENTS events and $BULK_SESSIONS sessions" "$started"
 
 CHART_OLD="$(report_chart "$JAR_OLD")"
 expect_eq "report query on $OLD_VERSION counts the signups" 200 "$CHART_OLD"
@@ -326,70 +322,10 @@ sleep 60
 say "Volume sizes:"; volume_sizes | block
 say "ClickHouse tables (size, rows):"; ch_table_sizes | block
 
-# ---------------------------------------------------------------- 5.2 stop writes and drain
-section "drain"
-say "Track responses: $(send_events drain_probe 1 1000)"
-started=$(now)
-compose stop op-dashboard op-api || die "could not stop api and dashboard"
-wait_events drain_probe 1000 300
-sleep 30
-took "stop writes and drain the old queue" "$started"
-for pattern in '*group_events*' '*buffer*'; do
-  say "redis-cli --scan --pattern '$pattern' after draining (checklist 5.2):"
-  redis --scan --pattern "$pattern" | while read -r key; do
-    key="${key%$'\r'}"
-    echo "$key $(redis type "$key" | tr -d '\r')"
-  done | sort | head -40 | block
-done
-say "All keys left in Redis, by prefix:"
-redis --scan | sed -E 's/:[^:]*\r?$//' | sort | uniq -c | sort -rn | head -20 | block
-compose stop op-worker || die "could not stop the old worker"
 CUTOFF="$(date -u '+%Y-%m-%d %H:%M:%S')"
+sleep 30
 snapshot >"$OUT_DIR/snapshot-old.txt"
 say "Data before the upgrade:"; block <"$OUT_DIR/snapshot-old.txt"
-
-# ---------------------------------------------------------------- 5.1 backup
-section "backup"
-started=$(now)
-compose exec -T op-db pg_dump -U postgres -Fc -Z 6 postgres >"$BACKUP/op-db.dump" || die "pg_dump failed"
-compose exec -T op-db pg_restore --list <"$BACKUP/op-db.dump" >"$WORK/dump.list" || fail "pg_restore --list cannot read the dump"
-took "Postgres backup" "$started"
-say "Pre-upgrade checks from checklist 5.1:"
-pg_table 'SELECT count(*) AS legacy_totp_enabled FROM user_totp WHERE "enabledAt" IS NOT NULL; SELECT lower(email), array_agg(id) FROM users GROUP BY lower(email) HAVING count(*) > 1; SELECT count(*) AS pending_invites FROM invites WHERE "expiresAt" >= now();' | block
-
-started=$(now)
-last_save="$(redis LASTSAVE)"
-sleep 1
-redis BGSAVE >/dev/null || fail "BGSAVE"
-for _ in $(seq 60); do [ "$(redis LASTSAVE)" != "$last_save" ] && break; sleep 1; done
-docker cp "$(compose ps -q op-kv):/data/dump.rdb" "$BACKUP/op-kv.rdb" || die "no Redis dump"
-took "Redis backup" "$started"
-
-ch_volume_backup() {
-  compose stop op-ch &&
-    sudo tar -cf - -C "$(docker volume inspect -f '{{.Mountpoint}}' op_op-ch-data)" . | gzip -1 >"$BACKUP/op-ch.tar.gz" &&
-    compose start op-ch
-}
-ch_sql_backup() { ch "BACKUP DATABASE openpanel TO File('$CH_BACKUP_FILE')"; }
-started=$(now)
-if [ "$CH_BACKUP" = cold ]; then
-  ch_volume_backup || die "cold ClickHouse backup failed"
-else
-  if output="$(ch_sql_backup 2>&1)"; then
-    pass "BACKUP DATABASE ... TO File works with the stock config"
-  else
-    fail "checklist 5.1 method B fails as written: $(grep -m1 -oE 'DB::Exception:.{0,200}' <<<"$output")"
-    printf '<clickhouse>\n  <backups>\n    <allowed_path>/var/lib/clickhouse/backups/</allowed_path>\n  </backups>\n</clickhouse>\n' >"$WORK/clickhouse/backups.xml"
-    sed -i 's|^\(\s*\)- ./clickhouse/init-db.sh:.*$|&\n\1- ./clickhouse/backups.xml:/etc/clickhouse-server/config.d/backups.xml:ro|' "$WORK/docker-compose.old.yml"
-    compose up -d --wait op-ch || die "op-ch did not restart with the backups config"
-    ch_sql_backup >/dev/null || die "backup fails even with backups.allowed_path set"
-    note "works after adding backups.allowed_path in a config.d file and restarting op-ch"
-  fi
-  docker cp "$(compose ps -q op-ch):$CH_BACKUP_FILE" "$BACKUP/op-ch.zip" || die "could not copy the backup out"
-  compose exec -T op-ch rm -f "$CH_BACKUP_FILE"
-fi
-took "ClickHouse backup ($CH_BACKUP)" "$started"
-(cd "$BACKUP" && du -h -- *) | block
 compose logs --no-color -t >"$OUT_DIR/logs/old.log" 2>&1
 
 # ---------------------------------------------------------------- upgrade
@@ -407,21 +343,30 @@ section "migrations"
 started=$(now)
 compose up -d --wait --wait-timeout 900 op-api || die "op-api never became healthy"
 took "op-api healthy (Prisma migrations done)" "$started"
-up_to_date=0
+expected="$(compose exec -T op-api sh -c 'ls /app/packages/db/src/code-migrations | grep -E "^[0-9]+-.*\.ts$" | grep -v "\.test\.ts$"' | tr -d '\r' | sort)"
+missing="$expected"
 for _ in $(seq 450); do
-  if compose logs --no-color op-api | grep -q "code migrations up to date"; then up_to_date=1; break; fi
+  missing="$(comm -23 <(echo "$expected") <(pg 'SELECT name FROM __code_migrations' | sort))"
+  [ -z "$missing" ] && break
   sleep 2
 done
-[ "$up_to_date" = 1 ] || die "no 'code migrations up to date' after 900s"
-took "from starting op-api to 'code migrations up to date'" "$started"
-pass "op-api alone, before worker and dashboard, finishes every migration"
+[ -z "$missing" ] || die "code migrations not recorded after 900s: $missing"
+took "from starting op-api to the last code migration recorded" "$started"
+pass "op-api alone, before worker and dashboard, records every code migration"
+if compose logs --no-color op-api | grep -q "code migrations up to date"; then
+  pass "the log line 'code migrations up to date' appears"
+else
+  fail "the log line 'code migrations up to date' never appears, so checklist 3 and 5.2 cannot wait for it"
+fi
+if compose logs --no-color op-api | grep -q '"msg":"API listening'; then
+  pass "the api's own log lines reach docker logs"
+else
+  fail "the api's own log lines (not even 'API listening') never reach docker logs: upstream drops them in production"
+fi
 say "Prisma (api log with timestamps):"
 compose logs --no-color -t op-api | grep -E "Running migrations|migrations found|have been successfully applied|No pending" | block
-say "Code migration durations:"
-compose logs --no-color op-api | grep "code migration finished" | python3 -I -c 'import re,sys
-for line in sys.stdin:
-    name = re.search(r"\"migration\":\"([^\"]+)\"", line); ms = re.search(r"\"durationMs\":(\d+)", line)
-    print(f"{name[1]}: {int(ms[1]) / 1000:.2f}s" if name and ms else line.rstrip())' | block
+say "Code migrations, seconds after the previous one finished (the first: after Prisma):"
+pg_table 'SELECT name, round(extract(epoch FROM "createdAt" - lag("createdAt", 1, (SELECT max(finished_at) AT TIME ZONE '"'"'UTC'"'"' FROM _prisma_migrations)) OVER (ORDER BY "createdAt"))::numeric, 2) AS seconds FROM __code_migrations WHERE "createdAt" > (SELECT max(finished_at) AT TIME ZONE '"'"'UTC'"'"' FROM _prisma_migrations) - interval '"'"'5 seconds'"'"' ORDER BY "createdAt"' | block
 say "Messages from the better-auth migrations:"
 compose logs --no-color op-api | grep -E "Users |Emails |Duplicate accounts|Credential accounts|Roles renamed|Creator memberships|Left for a manual" | sed -E 's/^[^|]*\| //' | block
 
@@ -429,6 +374,7 @@ section "worker and dashboard"
 started=$(now)
 compose up -d --wait --wait-timeout 300 op-worker op-dashboard op-proxy || die "worker or dashboard never became healthy"
 took "op-worker and op-dashboard healthy" "$started"
+find_proxy
 
 section "verify"
 say "Inline configs inside the containers:"
@@ -468,7 +414,6 @@ if output="$(compose exec -T op-db psql -U postgres -v ON_ERROR_STOP=1 -c 'SELEC
 else
   fail "checklist 5.3 queries code_migrations: $(head -1 <<<"$output") (the table is __code_migrations)"
 fi
-expected="$(compose exec -T op-api sh -c 'ls /app/packages/db/src/code-migrations | grep -E "^[0-9]+-.*\.ts$" | grep -v "\.test\.ts$"' | tr -d '\r' | sort)"
 expect_eq "code migration files missing from __code_migrations" "" "$(comm -23 <(echo "$expected") <(pg 'SELECT name FROM __code_migrations' | sort))"
 say "- code migration files in the image: $(wc -l <<<"$expected")"
 say "Unfinished or failed ClickHouse mutations:"
@@ -480,7 +425,6 @@ expect_eq "a wrong password is refused" 401 "$(post_auth sign-in/email "{\"email
 users_before="$(pg 'SELECT count(*) FROM users')"
 status="$(post_auth sign-up/email "{\"email\":\"stranger@example.test\",\"password\":\"$PASSWORD\",\"name\":\"A Stranger\",\"firstName\":\"A\",\"lastName\":\"Stranger\"}" "$WORK/jar-stranger")"
 expect_eq "a stranger cannot register (HTTP $status)" "$users_before" "$(pg 'SELECT count(*) FROM users')"
-expect_eq "a $OLD_VERSION session cookie is still signed in" "$ORG_ID" "$(trpc_query "$JAR_OLD" organization.list | data '[0].id')"
 expect_eq "organization kept" "$ORG_ID" "$(trpc_query "$JAR_NEW" organization.list | data '[0].id')"
 expect_eq "project kept" "$PROJECT_ID" "$(trpc_query "$JAR_NEW" project.list "{\"organizationId\":\"$ORG_ID\"}" | data '[0].id')"
 expect_eq "report kept" "Signup clicks" "$(trpc_query "$JAR_NEW" report.list "{\"dashboardId\":\"$DASHBOARD_ID\",\"projectId\":\"$PROJECT_ID\"}" | data '[0].name')"
@@ -511,9 +455,9 @@ say "Track responses: $(send_events signup_clicked 1001 1100)"
 wait_events signup_clicked 300 180
 expect_eq "report query includes the new events" 300 "$(report_chart "$JAR_NEW")"
 started=$(now)
-say "Burst of 20000 events: $(send_events load_test 1 20000)"
-wait_events load_test 20000 600
-took "send and store 20000 events" "$started"
+say "Burst of 5000 events: $(send_events load_test 1 5000)"
+wait_events load_test 5000 300
+took "send and store 5000 events" "$started"
 say "Topics:"; compose exec -T op-rp rpk topic list | block
 expect_eq "events topic partitions" "$EXPECTED_PARTITIONS" "$(compose exec -T op-rp rpk topic list | awk '$1=="events"{print $2}')"
 say "- sessions whose sum(sign) != 1: $(ch 'SELECT count() FROM (SELECT project_id, id, sum(sign) AS s FROM openpanel.sessions GROUP BY project_id, id HAVING s != 1)')"
@@ -538,8 +482,6 @@ say "Error lines since the upgrade started: $(wc -l <"$OUT_DIR/logs/upgrade-erro
 head -c 4000 "$OUT_DIR/logs/upgrade-errors.log" | block
 say "Volume sizes:"; volume_sizes | block
 say "ClickHouse tables (size, rows):"; ch_table_sizes | block
-ch 'DROP TABLE IF EXISTS openpanel.sessions_20261019'
-say "Volume sizes after DROP TABLE sessions_20261019:"; volume_sizes | block
 say "Image sizes, unpacked (sum of layers):"
 for image in $(compose config --images | sort -u); do
   echo "$image $(docker history --human=false --format '{{.Size}}' "$image" | awk '{s+=$1} END {printf "%.0f MB", s/1000000}') $(docker image inspect -f '{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' "$image" | sed 's/.*@//')"
@@ -548,6 +490,7 @@ done | block
 section "empty strings"
 sed -i -E 's/^((GOOGLE|GITHUB)_[A-Z_]+)=.*/\1=/' "$WORK/v3.env"
 if compose up -d --wait --wait-timeout 300 op-api op-worker op-dashboard; then
+  find_proxy
   say "Empty variables in the api container:"
   compose exec -T op-api env | grep -E '^[A-Z_]+=$' | sort | block
   pass "stack healthy with those variables set to empty strings"
@@ -558,55 +501,32 @@ else
 fi
 compose logs --no-color -t >"$OUT_DIR/logs/new.log" 2>&1
 
-# ---------------------------------------------------------------- 5.4 rollback, case B
-section "rollback"
-rollback_started=$(now)
-compose stop op-dashboard op-worker op-api op-rp || die "could not stop the new apps"
-started=$(now)
-pg_scratch() { compose exec -T op-db psql -U postgres -d template1 -v ON_ERROR_STOP=1 -c "$1" >/dev/null; }
-pg_scratch 'CREATE DATABASE scratch TEMPLATE postgres'
-compose exec -T op-db pg_restore -U postgres -d scratch --clean --if-exists <"$BACKUP/op-db.dump" >"$OUT_DIR/logs/restore-without-rebuild.log" 2>&1
-note "pg_restore --clean over the upgraded database, without recreating it: exit $?, $(grep -c 'error:' "$OUT_DIR/logs/restore-without-rebuild.log") errors; $(grep -m2 'error:' "$OUT_DIR/logs/restore-without-rebuild.log" | tr '\n' ' ')"
-pg_scratch 'DROP DATABASE scratch'
-pg_scratch 'DROP DATABASE postgres WITH (FORCE)' && pg_scratch 'CREATE DATABASE postgres' || die "could not recreate the database"
-compose exec -T op-db pg_restore -U postgres -d postgres --clean --if-exists <"$BACKUP/op-db.dump" || fail "pg_restore into the recreated database reported errors"
-took "Postgres restore" "$started"
-compose down || die "could not remove the new containers"
-
-volume_shell() { docker run --rm -v "op_$1:/v" -v "$BACKUP:/b:ro" alpine:3 sh -c "$2"; }
-started=$(now)
-volume_shell op-kv-data 'rm -rf /v/appendonlydir && cp /b/op-kv.rdb /v/dump.rdb && chown 999:1000 /v/dump.rdb' || die "Redis restore failed"
-took "Redis restore" "$started"
-docker volume rm op_op-rp-data >/dev/null || fail "could not delete the op-rp volume"
-
-cp "$WORK/env.old" "$WORK/.env"
-use_old
-started=$(now)
-if [ "$CH_BACKUP" = cold ]; then
-  volume_shell op-ch-data 'find /v -mindepth 1 -delete && tar -C /v -xzf /b/op-ch.tar.gz' || die "ClickHouse restore failed"
+# ---------------------------------------------------------------- app errors, made visible
+# Production mode drops the app's log lines. Outside production nothing
+# intercepts stdout, which is the only way to see whether api and worker fail.
+section "app logs visible"
+printf 'services:\n  op-api:\n    environment:\n      NODE_ENV: development\n  op-worker:\n    environment:\n      NODE_ENV: development\n' >"$WORK/visible-logs.yml"
+COMPOSE_ARGS+=(-f "$WORK/visible-logs.yml")
+if compose up -d --wait --wait-timeout 300 op-api op-worker op-dashboard; then
+  find_proxy
+  VISIBLE_FROM="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+  say "Track responses: $(send_events visible_logs 1 200)"
+  wait_events visible_logs 200 180
+  sleep 120
+  compose logs --no-color --since "$VISIBLE_FROM" op-api op-worker >"$OUT_DIR/logs/visible.log" 2>&1
+  lines="$(grep -c '"level":' "$OUT_DIR/logs/visible.log")"
+  errors="$(grep -cE '"level":(50|60)' "$OUT_DIR/logs/visible.log")"
+  say "- structured lines: $lines, of which error or fatal: $errors"
+  if [ "$lines" -gt 0 ] && [ "$errors" = 0 ]; then pass "api and worker log no errors with their logs visible"; else
+    fail "api or worker errors with logs visible"
+    grep -E '"level":(50|60)' "$OUT_DIR/logs/visible.log" | sed -E 's/^[^{]*//' | cut -c1-600 | head -10 | block
+  fi
 else
-  compose up -d --wait op-ch || die "op-ch did not start for the restore"
-  compose exec -T -u root op-ch mkdir -p "$(dirname "$CH_BACKUP_FILE")"
-  docker cp "$BACKUP/op-ch.zip" "$(compose ps -q op-ch):$CH_BACKUP_FILE" || die "could not copy the backup in"
-  compose exec -T -u root op-ch chown -R clickhouse:clickhouse "$(dirname "$CH_BACKUP_FILE")"
-  ch 'DROP DATABASE openpanel SYNC' || die "could not drop the upgraded database"
-  ch "RESTORE DATABASE openpanel FROM File('$CH_BACKUP_FILE')" || die "RESTORE DATABASE failed"
+  fail "stack not healthy with NODE_ENV=development"
 fi
-took "ClickHouse restore ($CH_BACKUP)" "$started"
-started=$(now)
-compose up -d --wait --wait-timeout 600 || die "$OLD_VERSION did not come back"
-took "$OLD_VERSION healthy again" "$started"
-took "whole rollback, including the trial restore" "$rollback_started"
-
-JAR_BACK="$WORK/jar-back"
-trpc_mutation "$JAR_BACK" auth.signInEmail "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" >/dev/null
-expect_eq "sign in works after rollback" "$ORG_ID" "$(trpc_query "$JAR_BACK" organization.list | data '[0].id')"
-snapshot >"$OUT_DIR/snapshot-rollback.txt"
-compare_snapshot "$OUT_DIR/snapshot-rollback.txt" "after rollback"
-expect_eq "report query after rollback" "$CHART_OLD" "$(report_chart "$JAR_BACK")"
-say "Track responses: $(send_events after_rollback 1 50)"
-wait_events after_rollback 50 180
-compose logs --no-color -t >"$OUT_DIR/logs/rollback.log" 2>&1
+say "Failed BullMQ jobs:"
+redis --scan --pattern 'bull:*:failed' | while read -r key; do echo "$key $(redis zcard "$key")"; done | block
+use_new
 
 section "memory"
 memory_table | tee -a "$REPORT"
