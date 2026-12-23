@@ -1,0 +1,196 @@
+# Builds the api and dashboard images from this repository and publishes them to
+# ghcr.io/code2coffee. The worker is the api image run with ROLE=worker.
+# The build mirrors upstream's docker-build.yml: same Dockerfiles, context and
+# build args.
+name: c2c images
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to tag (empty reads the tag in UPSTREAM.md)
+        required: false
+        type: string
+  # Temporary: runs the workflow on the PR branch before it can be dispatched.
+  push:
+    branches: [ci/build-images]
+
+permissions: {}
+
+concurrency:
+  group: c2c-images
+  cancel-in-progress: false
+
+env:
+  IMAGE_PREFIX: ghcr.io/code2coffee/openpanel
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          upstream="$(sed -n 's/^- Tag: `v\(.*\)`$/\1/p' UPSTREAM.md)"
+          version="${INPUT_VERSION:-$upstream}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::not a version: '$version'"
+            exit 1
+          fi
+          if [ "$version" != "$upstream" ]; then
+            echo "::error::requested $version but this tree is upstream $upstream"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$version-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: api
+            dockerfile: apps/api/Dockerfile
+            build_args: DATABASE_URL=postgresql://dummy:dummy@localhost:5432/dummy
+          - app: dashboard
+            dockerfile: apps/start/Dockerfile
+            build_args: ""
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      APP: ${{ matrix.app }}
+      DOCKERFILE: ${{ matrix.dockerfile }}
+      BUILD_ARGS: ${{ matrix.build_args }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+      - name: Build and push
+        run: |
+          set -euo pipefail
+          source .github/c2c/registry.sh
+          image="$IMAGE_PREFIX-$APP"
+          if tag_exists "$image:$TAG"; then
+            echo "$image:$TAG already published, not rebuilding" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          args=()
+          if [ -n "$BUILD_ARGS" ]; then args+=(--build-arg "$BUILD_ARGS"); fi
+          docker buildx create --driver docker-container --use
+          cache="type=registry,ref=$image:buildcache"
+          started=$(date +%s)
+          docker buildx build . \
+            --file "$DOCKERFILE" \
+            --platform linux/amd64 \
+            --provenance=false \
+            --cache-from "$cache" \
+            --cache-to "$cache,mode=max,image-manifest=true,oci-mediatypes=true,compression=zstd" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            "${args[@]}" \
+            --tag "$image:$TAG" \
+            --push
+          echo "$image:$TAG built and pushed in $(($(date +%s) - started))s" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+      # The plain version tag is written once. A later build of the same version
+      # stays reachable under its own -<sha> tag only.
+      - name: Tag the version
+        run: |
+          set -euo pipefail
+          source .github/c2c/registry.sh
+          for app in api dashboard; do
+            image="$IMAGE_PREFIX-$app"
+            if tag_exists "$image:$VERSION"; then
+              echo "::warning::$image:$VERSION already exists (revision $(revision_of "$image:$VERSION")); left unchanged. This build is $image:$TAG"
+            else
+              docker buildx imagetools create --prefer-index=false -t "$image:$VERSION" "$image:$TAG"
+            fi
+          done
+
+  # A separate runner, so what is checked is what a server would pull.
+  verify:
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+      - name: Pull and inspect
+        run: |
+          set -euo pipefail
+          source .github/c2c/registry.sh
+          for app in api dashboard; do
+            image="$IMAGE_PREFIX-$app"
+            docker pull -q "$image:$TAG"
+            digest="$(digest_of "$image:$TAG")"
+            compressed="$(docker buildx imagetools inspect "$image@$digest" --raw | jq '[.layers[].size] | add + 0')"
+            unpacked="$(docker image inspect "$image:$TAG" --format '{{.Size}}')"
+            platform="$(docker image inspect "$image:$TAG" --format '{{.Os}}/{{.Architecture}}')"
+            labels="$(docker image inspect "$image:$TAG" --format '{{json .Config.Labels}}')"
+            test "$platform" = linux/amd64
+            test "$(jq -r '."org.opencontainers.image.version"' <<<"$labels")" = "$VERSION"
+            {
+              echo "### $app"
+              echo "- tag: \`$image:$TAG\`"
+              echo "- digest: \`$digest\`"
+              echo "- \`:$VERSION\` digest: \`$(digest_of "$image:$VERSION")\`"
+              echo "- platform: $platform"
+              echo "- compressed bytes: $compressed"
+              echo "- unpacked bytes: $unpacked"
+              echo "- labels: \`$labels\`"
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "OP_${app^^}_IMAGE=$image@$digest" >> "$GITHUB_ENV"
+          done
+      - name: Boot the stack
+        run: .github/smoke/smoke.sh
