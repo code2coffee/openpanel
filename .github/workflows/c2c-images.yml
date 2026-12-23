@@ -5,9 +5,6 @@
 name: c2c images
 
 on:
-  push: # temporary, removed before the pull request is merged
-    branches: [ci/build-images]
-    paths: [packages/core/src/**, .github/workflows/c2c-images.yml]
   workflow_dispatch:
     inputs:
       version:

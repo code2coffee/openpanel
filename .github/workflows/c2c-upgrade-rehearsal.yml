@@ -3,9 +3,6 @@
 name: c2c upgrade rehearsal
 
 on:
-  push: # temporary, removed before the pull request is merged
-    branches: [ci/build-images]
-    paths: [.github/rehearsal/**]
   workflow_dispatch:
     inputs:
       version:
