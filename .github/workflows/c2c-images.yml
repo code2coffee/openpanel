@@ -11,9 +11,6 @@ on:
         description: Version to tag (empty reads the tag in UPSTREAM.md)
         required: false
         type: string
-  # Temporary: runs the workflow on the PR branch before it can be dispatched.
-  push:
-    branches: [ci/build-images]
 
 permissions: {}
 
@@ -25,8 +22,7 @@ env:
   IMAGE_PREFIX: ghcr.io/code2coffee/openpanel
 
 jobs:
-  # Only dispatches and pushes to this repository's branches start this workflow;
-  # pull requests, from forks included, never do.
+  # Started by hand only; pull requests, from forks included, never push images.
   prepare:
     if: github.repository == 'code2coffee/openpanel'
     runs-on: ubuntu-latest

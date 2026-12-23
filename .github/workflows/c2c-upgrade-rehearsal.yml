@@ -14,12 +14,6 @@ on:
         type: choice
         options: [1G, 2G]
         default: 1G
-  # Temporary: runs the workflow on the PR branch before it can be dispatched.
-  push:
-    branches: [ci/build-images]
-    paths:
-      - .github/rehearsal/**
-      - .github/workflows/c2c-upgrade-rehearsal.yml
 
 permissions: {}
 
