@@ -1,0 +1,65 @@
+# Upgrades a throwaway OpenPanel 2.3.0 with made-up data to the images published
+# by c2c-images.yml, then rolls it back. Touches no real server or credential.
+name: c2c upgrade rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Image version to upgrade to (empty reads the tag in UPSTREAM.md)
+        required: false
+        type: string
+  # Temporary: runs the workflow on the PR branch before it can be dispatched.
+  push:
+    branches: [ci/build-images]
+    paths:
+      - .github/rehearsal/**
+      - .github/workflows/c2c-upgrade-rehearsal.yml
+
+permissions: {}
+
+concurrency:
+  group: c2c-upgrade-rehearsal
+  cancel-in-progress: true
+
+jobs:
+  rehearse:
+    name: rehearse (redpanda ${{ matrix.redpanda_memory }}, ${{ matrix.ch_backup }} backup)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - redpanda_memory: 1G
+            ch_backup: cold
+          - redpanda_memory: 2G
+            ch_backup: sql
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+      - name: Rehearse
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REDPANDA_MEMORY: ${{ matrix.redpanda_memory }}
+          CH_BACKUP: ${{ matrix.ch_backup }}
+        run: |
+          VERSION="${INPUT_VERSION:-$(sed -n 's/^- Tag: `v\(.*\)`$/\1/p' UPSTREAM.md)}" \
+            OUT_DIR="$RUNNER_TEMP/rehearsal" .github/rehearsal/rehearse.sh
+      - name: Publish the report
+        if: always()
+        run: cat "$RUNNER_TEMP/rehearsal/report.md" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: rehearsal-${{ matrix.redpanda_memory }}
+          path: ${{ runner.temp }}/rehearsal
+          retention-days: 14
