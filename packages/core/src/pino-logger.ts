@@ -100,7 +100,11 @@ export function createLogger({
   if (destination) {
     return pino({ ...options, transport: undefined }, destination);
   }
-  return pino(options);
+  // Left to its default, pino writes through process.stdout on Bun, where
+  // interceptProcessOutput drops the line. A destination writes to the fd.
+  return options.transport
+    ? pino(options)
+    : pino(options, pino.destination(1));
 }
 
 const MAX_INTERCEPTED_LINE_LENGTH = 8192;
