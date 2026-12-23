@@ -5,6 +5,9 @@
 name: c2c images
 
 on:
+  push: # temporary, removed before the pull request is merged
+    branches: [ci/build-images]
+    paths: [packages/core/src/**, .github/workflows/c2c-images.yml]
   workflow_dispatch:
     inputs:
       version:
@@ -54,8 +57,26 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$version-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
+  # Covers the one change this tree makes to upstream's application code.
+  test:
+    if: github.repository == 'code2coffee/openpanel'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the logger under the image's Bun
+        run: |
+          docker run --rm -v "$PWD:/app" -w /app "oven/bun:$(cat .bun-version)-slim" sh -ec '
+            bun install --frozen-lockfile --filter @openpanel/core
+            cd packages/core
+            bun test --isolate src/pino-logger.test.ts'
+
   build:
-    needs: prepare
+    needs: [prepare, test]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
