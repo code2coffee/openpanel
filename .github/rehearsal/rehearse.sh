@@ -23,6 +23,9 @@ OLD_VERSION=2.3.0
 EXPECTED_PARTITIONS=24
 STEADY_SECONDS=120
 ERROR_PATTERN='"level": ?(50|60|"(error|fatal)")|\\"level\\":(50|60)|(^|[^a-z_])(ERROR|FATAL)([^a-z_]|$)|<Error>'
+# kafkajs 2.2.4 starts a timer with a negative delay, and Node's warning about it
+# goes to stderr, which the app logs as an error. Excluded, and counted.
+KAFKAJS_TIMER_WARNING='TimeoutNegativeWarning|Timeout duration was set to 1\.|bun --trace-warnings'
 REPORT="$OUT_DIR/report.md"
 FAILED=0
 mkdir -p "$OUT_DIR/logs" "$WORK/clickhouse" "$WORK/caddy"
@@ -501,6 +504,7 @@ for provider in google github; do
 done
 
 section "new traffic"
+sleep 2 # the bogus callbacks above log errors, within the same second
 TRAFFIC_FROM="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 say "Track responses: $(send_events signup_clicked 1001 1100)"
 wait_events signup_clicked 300 180
@@ -543,10 +547,12 @@ fi
 for service in op-api op-worker; do
   logs="$(compose logs --no-color --since "$TRAFFIC_FROM" "$service")" || die "compose logs $service failed"
   own="$(grep -c '"level":' <<<"$logs")"
-  errors="$(grep -cE "$ERROR_PATTERN" <<<"$logs")"
-  if [ "$own" -gt 0 ] && [ "$errors" = 0 ]; then pass "$service: $own structured lines since the new traffic began, none error or fatal"; else
+  found="$(grep -E "$ERROR_PATTERN" <<<"$logs" | grep -vE "$KAFKAJS_TIMER_WARNING")"
+  errors="$(grep -c . <<<"$found")"
+  say "- $service: kafkajs timer warning lines excluded from the error check: $(grep -E "$ERROR_PATTERN" <<<"$logs" | grep -cE "$KAFKAJS_TIMER_WARNING")"
+  if [ "$own" -gt 0 ] && [ "$errors" = 0 ]; then pass "$service: $own structured lines since the new traffic began, no other error or fatal"; else
     fail "$service: $own structured lines, $errors error or fatal, since the new traffic began"
-    grep -E "$ERROR_PATTERN" <<<"$logs" | cut -c1-600 | head -10 | block
+    cut -c1-600 <<<"$found" | head -10 | block
   fi
 done
 compose logs --no-color | grep -E "$ERROR_PATTERN" >"$OUT_DIR/logs/upgrade-errors.log"
@@ -583,6 +589,8 @@ for service in op-api op-worker; do
   own="$(grep -c '"level":' <<<"$logs")"
   say "- $service: $own structured lines, $(grep -cE "$ERROR_PATTERN" <<<"$logs") error or fatal, $(grep -cE '"source":"std(out|err)"' <<<"$logs") re-logged from captured stdout or stderr"
   if [ "$own" -gt 0 ]; then pass "$service has its own log lines"; else fail "$service has no log lines of its own"; fi
+  say "Every error or fatal message of $service, with counts:"
+  grep -E "$ERROR_PATTERN" <<<"$logs" | grep -oE '"msg":"[^"]*' | sed -E 's/^"msg":"//; s/[0-9]+/N/g' | sort | uniq -c | block
   grep -E '"source":"std(out|err)"' <<<"$logs" | grep -oE '\\"name\\":\\"[^\\]*' | sed 's/.*"//' | sort | uniq -c | block
 done
 expect_no_secrets "$OUT_DIR/logs/upgraded.log" "$OUT_DIR/logs/new.log"

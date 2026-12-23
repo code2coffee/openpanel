@@ -29,6 +29,10 @@ changed. Their lines reach `docker logs` as a JSON string inside the `msg` of a
 line with `"source":"stdout"`, at level 30 whatever their own level. Search for
 `\"level\":50` as well as `"level":50` to find their errors.
 
+Now that errors are visible: each api and worker start logs three
+`TimeoutNegativeWarning` lines at level 50. They are Node warnings from kafkajs
+on stderr, not a failure.
+
 ## Images
 
 `ghcr.io/code2coffee/openpanel-api` and `ghcr.io/code2coffee/openpanel-dashboard`,

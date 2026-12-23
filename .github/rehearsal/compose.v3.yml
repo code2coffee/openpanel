@@ -94,7 +94,7 @@ services:
         max-file: "3"
 
   op-api:
-    image: ghcr.io/code2coffee/openpanel-api:${OPENPANEL_VERSION:-3.40.5-c909e76}
+    image: ghcr.io/code2coffee/openpanel-api:${OPENPANEL_VERSION:-3.40.5-5fcfdd6}
     restart: always
     command: >
       sh -c "
@@ -155,7 +155,7 @@ services:
         max-file: "3"
 
   op-dashboard:
-    image: ghcr.io/code2coffee/openpanel-dashboard:${OPENPANEL_VERSION:-3.40.5-c909e76}
+    image: ghcr.io/code2coffee/openpanel-dashboard:${OPENPANEL_VERSION:-3.40.5-5fcfdd6}
     restart: always
     depends_on:
       op-api:
@@ -178,7 +178,7 @@ services:
         max-file: "3"
 
   op-worker:
-    image: ghcr.io/code2coffee/openpanel-api:${OPENPANEL_VERSION:-3.40.5-c909e76}
+    image: ghcr.io/code2coffee/openpanel-api:${OPENPANEL_VERSION:-3.40.5-5fcfdd6}
     restart: always
     depends_on:
       op-api:
