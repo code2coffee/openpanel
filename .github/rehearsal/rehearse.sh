@@ -5,11 +5,11 @@
 # runner: it uses sudo and owns the compose project "op". Writes report.md and
 # logs/ under OUT_DIR; exits non-zero if a check failed.
 #
-#   VERSION          image tag to upgrade to
+#   VERSION          image tag to upgrade to (empty keeps the default in compose.v3.yml)
 #   REDPANDA_MEMORY  Redpanda --memory, 1G or 2G
 set -uo pipefail
 
-: "${VERSION:?}" "${REDPANDA_MEMORY:?}"
+: "${REDPANDA_MEMORY:?}"
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 HERE="$REPO_ROOT/.github/rehearsal"
@@ -22,7 +22,7 @@ UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, l
 OLD_VERSION=2.3.0
 EXPECTED_PARTITIONS=24
 STEADY_SECONDS=120
-ERROR_PATTERN='"level": ?(50|60|"(error|fatal)")|(^|[^a-z_])(ERROR|FATAL)([^a-z_]|$)|<Error>'
+ERROR_PATTERN='"level": ?(50|60|"(error|fatal)")|\\"level\\":(50|60)|(^|[^a-z_])(ERROR|FATAL)([^a-z_]|$)|<Error>'
 REPORT="$OUT_DIR/report.md"
 FAILED=0
 mkdir -p "$OUT_DIR/logs" "$WORK/clickhouse" "$WORK/caddy"
@@ -33,12 +33,16 @@ section() { say ""; say "## $*"; echo "$*" >"$WORK/phase"; }
 block() { { echo '```'; cat; echo '```'; } | tee -a "$REPORT"; }
 pass() { say "- PASS: $*"; }
 fail() { say "- FAIL: $*"; FAILED=1; }
-known() { say "- KNOWN: $*"; } # a defect upstream ships; reported, not a failed upgrade
 took() { say "- TIME: $1: $(($(date +%s) - $2))s"; }
 now() { date +%s; }
 expect_eq() { # name expected actual
   if [ "$2" = "$3" ]; then pass "$1 ($3)"; else fail "$1: expected '$2', got '$3'"; fi
 }
+
+require() { # what value
+  [ -n "$2" ] && [ "$2" != null ] || die "no data for: $1"
+}
+code_migration_files() { grep -E '^[0-9]+-.*\.ts$' | grep -v '\.test\.ts$' | sort; }
 
 compose() { docker compose -p op --project-directory "$WORK" "${COMPOSE_ARGS[@]}" "$@"; }
 use_old() { COMPOSE_ARGS=(-f "$WORK/docker-compose.old.yml"); }
@@ -145,6 +149,37 @@ identity_rows() {
   pg_table 'SELECT "userId", role, "organizationId" FROM members ORDER BY "userId"'
 }
 
+expect_log() { # service text description
+  local deadline=$(($(now) + 60))
+  until compose logs --no-color "$1" | grep -qF -- "$2"; do
+    [ "$(now)" -lt "$deadline" ] || { fail "$3: '$2' is not in docker logs of $1"; return; }
+    sleep 3
+  done
+  pass "$3"
+}
+
+# Reports which secret a log holds, never the value.
+expect_no_secrets() { # file...
+  local name leaked=0 url_with_password='[a-z][a-z0-9+.-]*://[^/@:" ]*:[^@/" ]+@'
+  for name in COOKIE_SECRET PASSWORD ENCRYPTION_KEY REDIS_PASSWORD CLIENT_SECRET OAUTH_CLIENT_SECRET; do
+    if grep -qF -- "${!name}" "$@"; then fail "the logs print $name"; leaked=1; fi
+  done
+  local cookies cookie
+  cookies="$(cat "$WORK"/jar-* 2>/dev/null | awk -F'\t' 'NF==7 && $6 ~ /session/ {print $7}' | sed 's/[.%].*//' | sort -u)"
+  say "- session cookie values searched for: $(grep -c . <<<"$cookies")"
+  [ -n "$cookies" ] || { fail "no session cookie to search the logs for"; leaked=1; }
+  for cookie in $cookies; do
+    echo "::add-mask::$cookie"
+    SECRETS+=("$cookie")
+    if grep -qF -- "$cookie" "$@"; then fail "the logs print a session cookie"; leaked=1; fi
+  done
+  if grep -qE -- "$url_with_password" "$@"; then
+    fail "the logs print a connection string with its password: $(grep -ohE -- "$url_with_password" "$@" | sed -E 's#://.*#://#' | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
+    leaked=1
+  fi
+  [ "$leaked" = 1 ] || pass "no password, key, session cookie or connection string with a password in the logs"
+}
+
 volume_sizes() {
   local volume
   for volume in op-db-data op-ch-data op-kv-data op-rp-data; do
@@ -198,7 +233,7 @@ redirect_uri() { python3 -I -c 'import sys,urllib.parse as u; print(u.parse_qs(u
 
 # ---------------------------------------------------------------- setup
 section "setup"
-say "Redpanda --memory=$REDPANDA_MEMORY, target version $VERSION"
+say "Redpanda --memory=$REDPANDA_MEMORY"
 say "- docker: $(docker version --format '{{.Server.Version}}'); $(docker compose version)"
 say "- runner: $(nproc) CPUs, $(free -h | awk '/Mem:/{print $2}') memory"
 say "- listening on 80/443 before the rehearsal: $(sudo ss -ltnpH '( sport = :80 or sport = :443 )' | awk '{print $4" "$6}' | tr '\n' ' ')"
@@ -207,6 +242,7 @@ COOKIE_SECRET="$(secret 32)"
 PASSWORD="Pw-$(secret 12)"
 ENCRYPTION_KEY="$(secret 32)"
 REDIS_PASSWORD="$(secret 24)"
+OAUTH_CLIENT_SECRET=rehearsal-not-a-secret
 SECRETS=("$COOKIE_SECRET" "$PASSWORD" "$ENCRYPTION_KEY" "$REDIS_PASSWORD")
 REDIS_URL="redis://:$REDIS_PASSWORD@op-kv:6379"
 EMAIL=owner@example.test
@@ -218,7 +254,7 @@ cp "$REPO_ROOT/self-hosting/clickhouse/clickhouse-user-config.xml" "$WORK/clickh
 echo 'CREATE DATABASE IF NOT EXISTS openpanel;' >"$WORK/clickhouse/1_init-db.sql"
 cp "$HERE/Caddyfile" "$WORK/caddy/Caddyfile"
 cp "$HERE/proxy.yml" "$WORK/proxy.yml"
-sed -E "s#(openpanel-(api|dashboard)):[0-9.]+\$#\1:$VERSION#" "$HERE/compose.v3.yml" >"$WORK/docker-compose.v3.yml"
+cp "$HERE/compose.v3.yml" "$WORK/docker-compose.v3.yml"
 
 # The 2.3.0 install, from its own self-hosting templates.
 env_value() { sed -i "s|\"\$$1\"|\"$2\"|" "$WORK/.env"; }
@@ -234,16 +270,17 @@ env_value COOKIE_SECRET "$COOKIE_SECRET"
 env_value EMAIL_SENDER ''
 env_value RESEND_API_KEY ''
 OAUTH_ENV="GOOGLE_CLIENT_ID=rehearsal.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=rehearsal-not-a-secret
+GOOGLE_CLIENT_SECRET=$OAUTH_CLIENT_SECRET
 GOOGLE_REDIRECT_URI=$API/oauth/google/callback
 GITHUB_CLIENT_ID=Iv1.rehearsal
-GITHUB_CLIENT_SECRET=rehearsal-not-a-secret
+GITHUB_CLIENT_SECRET=$OAUTH_CLIENT_SECRET
 GITHUB_REDIRECT_URI=$API/oauth/github/callback"
 printf '\nDISABLE_PING=true\nREDIS_PASSWORD=%s\n%s\n' "$REDIS_PASSWORD" "$OAUTH_ENV" >>"$WORK/.env"
 cp "$WORK/.env" "$WORK/env.old"
 sed -E "s#(lindesvard/openpanel-(api|dashboard|worker)):2\$#\1:$OLD_VERSION#; s#\\\$OP_WORKER_REPLICAS#1#" \
   "$HERE/$OLD_VERSION/docker-compose.template.yml" |
-  python3 -I "$HERE/adapt_old_compose.py" >"$WORK/docker-compose.old.yml"
+  python3 -I "$HERE/adapt_old_compose.py" >"$WORK/docker-compose.old.yml" ||
+  { fail "could not adapt the $OLD_VERSION compose template"; exit 1; }
 
 # What the operator types into the environment panel for the new compose.
 cat >"$WORK/v3.env" <<ENV
@@ -260,6 +297,7 @@ ENCRYPTION_KEY=$ENCRYPTION_KEY
 REDPANDA_MEMORY=$REDPANDA_MEMORY
 $OAUTH_ENV
 ENV
+[ -z "${VERSION:-}" ] || echo "OPENPANEL_VERSION=$VERSION" >>"$WORK/v3.env"
 
 # ---------------------------------------------------------------- old version
 section "$OLD_VERSION"
@@ -271,7 +309,9 @@ compose up -d --wait --wait-timeout 600 || die "$OLD_VERSION never became health
 took "$OLD_VERSION first start, migrations included" "$started"
 find_proxy
 expect_eq "Redis refuses a client without the password" "NOAUTH Authentication required." "$(compose exec -T op-kv redis-cli ping | tr -d '\r')"
-if compose exec -T op-api env | grep -q '^ENCRYPTION_KEY='; then fail "$OLD_VERSION already has ENCRYPTION_KEY"; else pass "$OLD_VERSION runs without ENCRYPTION_KEY"; fi
+old_env="$(compose exec -T op-api env)" || die "could not read the $OLD_VERSION api environment"
+grep -q '^REDIS_URL=' <<<"$old_env" || die "the $OLD_VERSION api environment looks empty"
+if grep -q '^ENCRYPTION_KEY=' <<<"$old_env"; then fail "$OLD_VERSION already has ENCRYPTION_KEY"; else pass "$OLD_VERSION runs without ENCRYPTION_KEY"; fi
 say "Code migrations recorded: $(pg 'SELECT count(*) FROM __code_migrations')"
 PRISMA_OLD="$(pg 'SELECT count(*) FROM _prisma_migrations')"
 say "Prisma migrations recorded: $PRISMA_OLD"
@@ -286,9 +326,10 @@ SECRETS+=("$CLIENT_SECRET")
 PROJECT_ID="$(data .projectId <<<"$created")"
 ORG_ID="$(data .organizationId <<<"$created")"
 OWNER_ID="$(pg "SELECT id FROM users WHERE email='$EMAIL'")"
+require "client id" "$CLIENT_ID"; require "project id" "$PROJECT_ID"; require "organization id" "$ORG_ID"; require "owner id" "$OWNER_ID"
 pass "account, organization '$ORG_ID' and project '$PROJECT_ID' created"
 
-DASHBOARD_ID="$(trpc_mutation "$JAR_OLD" dashboard.create "{\"name\":\"Rehearsal board\",\"projectId\":\"$PROJECT_ID\"}" | data .id)" || fail "dashboard.create"
+DASHBOARD_ID="$(trpc_mutation "$JAR_OLD" dashboard.create "{\"name\":\"Rehearsal board\",\"projectId\":\"$PROJECT_ID\"}" | data .id)" || die "dashboard.create"
 if trpc_mutation "$JAR_OLD" report.create "{\"dashboardId\":\"$DASHBOARD_ID\",\"report\":{\"name\":\"Signup clicks\",\"chartType\":\"linear\",\"interval\":\"day\",\"range\":\"30d\",\"breakdowns\":[],\"series\":[{\"type\":\"event\",\"name\":\"signup_clicked\",\"segment\":\"event\",\"filters\":[]}]}}" | data .id >/dev/null; then pass "dashboard and report created"; else fail "report.create"; fi
 
 say "Track responses: $(send_events signup_clicked 1 200)"
@@ -336,6 +377,9 @@ CUTOFF="$(date -u '+%Y-%m-%d %H:%M:%S')"
 sleep 30
 snapshot >"$OUT_DIR/snapshot-old.txt"
 say "Data before the upgrade:"; block <"$OUT_DIR/snapshot-old.txt"
+for key in users accounts organizations members projects clients dashboards reports events.signup_clicked events.screen_view events.purchase sessions profiles; do
+  grep -qE "^$key=[1-9][0-9]*$" "$OUT_DIR/snapshot-old.txt" || die "the snapshot has no data for $key"
+done
 compose logs --no-color -t >"$OUT_DIR/logs/old.log" 2>&1
 
 # ---------------------------------------------------------------- upgrade
@@ -344,6 +388,9 @@ started=$(now)
 compose down || die "could not remove the $OLD_VERSION containers"
 use_new
 compose pull -q || die "could not pull the new stack"
+images="$(compose config --images | grep code2coffee | sort -u)"
+require "new image names" "$images"
+say "Target images:"; block <<<"$images"
 took "pull new images" "$started"
 started=$(now)
 compose up -d --wait --wait-timeout 300 op-db op-kv op-ch op-rp || die "infrastructure with op-rp never became healthy"
@@ -353,7 +400,9 @@ section "migrations"
 started=$(now)
 compose up -d --wait --wait-timeout 900 op-api || die "op-api never became healthy"
 took "op-api healthy (Prisma migrations done)" "$started"
-expected="$(compose exec -T op-api sh -c 'ls /app/packages/db/src/code-migrations | grep -E "^[0-9]+-.*\.ts$" | grep -v "\.test\.ts$"' | tr -d '\r' | sort)"
+expected="$(ls "$REPO_ROOT/packages/db/src/code-migrations" | code_migration_files)"
+require "code migration files in the source tree" "$expected"
+expect_eq "the image ships the source tree's code migrations" "$(wc -l <<<"$expected")" "$(compose exec -T op-api ls /app/packages/db/src/code-migrations | tr -d '\r' | code_migration_files | grep -cxF -f <(echo "$expected"))"
 missing="$expected"
 for _ in $(seq 450); do
   missing="$(comm -23 <(echo "$expected") <(pg 'SELECT name FROM __code_migrations' | sort))"
@@ -363,16 +412,8 @@ done
 [ -z "$missing" ] || die "code migrations not recorded after 900s: $missing"
 took "from starting op-api to the last code migration recorded" "$started"
 pass "op-api alone, before worker and dashboard, records every code migration"
-if compose logs --no-color op-api | grep -q "code migrations up to date"; then
-  pass "the log line 'code migrations up to date' appears"
-else
-  known "'code migrations up to date' never appears in docker logs; watch the __code_migrations table instead"
-fi
-if compose logs --no-color op-api | grep -q '"msg":"API listening'; then
-  pass "the api's own log lines reach docker logs"
-else
-  known "the api's own log lines never reach docker logs: upstream drops them in production (see UPSTREAM.md)"
-fi
+expect_log op-api "code migrations up to date" "the log line 'code migrations up to date' appears"
+expect_log op-api '"msg":"API listening' "the api's own log lines reach docker logs"
 say "Prisma (api log with timestamps):"
 compose logs --no-color -t op-api | grep -E "Running migrations|migrations found|have been successfully applied|No pending" | block
 say "Code migrations, seconds after the previous one finished (the first: after Prisma):"
@@ -393,6 +434,7 @@ check_config() { # service config target
   local expected actual
   expected="$(jq -r ".configs.$2.content" <<<"$config_json")"
   actual="$(compose exec -T "$1" cat "$3")"
+  require "$2 in the compose file" "$expected"; require "$3 in the container" "$actual"
   expect_eq "$2 at $3 matches the compose content" "$(sha256sum <<<"$expected" | cut -c1-12)" "$(sha256sum <<<"$actual" | cut -c1-12)"
 }
 check_config op-rp rp_bootstrap /etc/redpanda/.bootstrap.yaml
@@ -410,20 +452,29 @@ fresh down -v >/dev/null 2>&1
 say "Health endpoints:"
 { compose exec -T op-api curl -s http://localhost:3000/healthcheck; echo; compose exec -T op-worker curl -s http://localhost:3000/healthz/ready; echo; compose exec -T op-rp rpk cluster health; } | block
 
-prisma_new="$(pg 'SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL')"
-say "- Prisma migrations: $PRISMA_OLD before, $prisma_new after, $((prisma_new - PRISMA_OLD)) new"
-expect_eq "new Prisma migrations" 24 "$((prisma_new - PRISMA_OLD))"
+prisma_source="$(find "$REPO_ROOT/packages/db/prisma/migrations" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort)"
+require "Prisma migrations in the source tree" "$prisma_source"
+require "Prisma migration count before the upgrade" "$PRISMA_OLD"
+prisma_count="$(wc -l <<<"$prisma_source")"
+prisma_done="$(pg 'SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL' | sort)"
+require "finished Prisma migrations" "$prisma_done"
+say "- Prisma migrations: $prisma_count in the source tree, $PRISMA_OLD before, $(wc -l <<<"$prisma_done") finished after"
+expect_eq "Prisma migrations in the source tree and not finished" "" "$(comm -23 <(echo "$prisma_source") <(echo "$prisma_done"))"
+expect_eq "new Prisma migrations" "$((prisma_count - PRISMA_OLD))" "$(($(wc -l <<<"$prisma_done") - PRISMA_OLD))"
+expect_eq "unfinished Prisma migrations" 0 "$(pg 'SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL')"
 expect_eq "code migration files missing from __code_migrations" "" "$(comm -23 <(echo "$expected") <(pg 'SELECT name FROM __code_migrations' | sort))"
-say "- code migration files in the image: $(wc -l <<<"$expected")"
-say "Unfinished or failed ClickHouse mutations:"
-ch "SELECT table, command, is_done, parts_to_do, latest_fail_reason FROM system.mutations WHERE is_done = 0 OR latest_fail_reason != ''" | block
+say "- code migrations: $(wc -l <<<"$expected") files, $(pg 'SELECT count(*) FROM __code_migrations') recorded"
+expect_eq "unfinished or failed ClickHouse mutations" 0 "$(ch "SELECT count() FROM system.mutations WHERE is_done = 0 OR latest_fail_reason != ''")"
+say "- ClickHouse mutations in total: $(ch 'SELECT count() FROM system.mutations')"
 
 JAR_NEW="$WORK/jar-new"
 expect_eq "sign in with the old email and password" 200 "$(post_auth sign-in/email "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" "$JAR_NEW")"
 expect_eq "a wrong password is refused" 401 "$(post_auth sign-in/email "{\"email\":\"$EMAIL\",\"password\":\"wrong-password\"}" "$WORK/jar-wrong")"
 users_before="$(pg 'SELECT count(*) FROM users')"
 status="$(post_auth sign-up/email "{\"email\":\"stranger@example.test\",\"password\":\"$PASSWORD\",\"name\":\"A Stranger\",\"firstName\":\"A\",\"lastName\":\"Stranger\"}" "$WORK/jar-stranger")"
-expect_eq "a stranger cannot register (HTTP $status)" "$users_before" "$(pg 'SELECT count(*) FROM users')"
+require "user count" "$users_before"
+expect_eq "a stranger's registration is refused" 403 "$status"
+expect_eq "no user was created for the stranger" "$users_before" "$(pg 'SELECT count(*) FROM users')"
 expect_eq "organization kept" "$ORG_ID" "$(trpc_query "$JAR_NEW" organization.list | data '[0].id')"
 expect_eq "project kept" "$PROJECT_ID" "$(trpc_query "$JAR_NEW" project.list "{\"organizationId\":\"$ORG_ID\"}" | data '[0].id')"
 expect_eq "report kept" "Signup clicks" "$(trpc_query "$JAR_NEW" report.list "{\"dashboardId\":\"$DASHBOARD_ID\",\"projectId\":\"$PROJECT_ID\"}" | data '[0].name')"
@@ -450,6 +501,7 @@ for provider in google github; do
 done
 
 section "new traffic"
+TRAFFIC_FROM="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 say "Track responses: $(send_events signup_clicked 1001 1100)"
 wait_events signup_clicked 300 180
 expect_eq "report query includes the new events" 300 "$(report_chart "$JAR_NEW")"
@@ -459,23 +511,44 @@ wait_events load_test 5000 300
 took "send and store 5000 events" "$started"
 say "Topics:"; compose exec -T op-rp rpk topic list | block
 expect_eq "events topic partitions" "$EXPECTED_PARTITIONS" "$(compose exec -T op-rp rpk topic list | awk '$1=="events"{print $2}')"
-say "- sessions whose sum(sign) != 1: $(ch 'SELECT count() FROM (SELECT project_id, id, sum(sign) AS s FROM openpanel.sessions GROUP BY project_id, id HAVING s != 1)')"
+session_total="$(ch 'SELECT uniqExact(project_id, id) FROM openpanel.sessions')"
+require "sessions" "$session_total"; [ "$session_total" != 0 ] || die "no sessions to check"
+expect_eq "sessions whose sum(sign) != 1, of $session_total" 0 "$(ch 'SELECT count() FROM (SELECT project_id, id, sum(sign) AS s FROM openpanel.sessions GROUP BY project_id, id HAVING s != 1)')"
 
 section "upgraded idle"
 STEADY_FROM="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 sleep "$STEADY_SECONDS"
+expect_log op-worker '"msg":"worker started' "the worker's own log lines reach docker logs"
 expect_eq "worker ready" 200 "$(compose exec -T op-worker curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/healthz/ready)"
 groups="$(compose exec -T op-rp sh -c 'rpk group list | awk "NR>1{print \$2}" | xargs -r rpk group describe')"
 grep -E "^GROUP|STATE|MEMBERS|TOTAL-LAG" <<<"$groups" | block
 expect_eq "consumer lag" 0 "$(awk '/TOTAL-LAG/{sum+=$2; n++} END{if(n) print sum; else print "no group"}' <<<"$groups")"
-say "Restarts and OOM kills:"; container_health | block
-if container_health | grep -qvE 'restarts=0 oom=false status=running'; then fail "a container restarted, was OOM killed or is not running"; else pass "no restarts or OOM kills"; fi
-compose logs --no-color --since "$STEADY_FROM" | grep -E "$ERROR_PATTERN" >"$OUT_DIR/logs/steady-errors.log"
+health="$(container_health)"
+say "Restarts and OOM kills:"; block <<<"$health"
+services="$(compose config --services)"
+require "compose services" "$services"
+unhealthy=""
+for service in $services; do
+  grep -qE "^/op-$service-[0-9]+ restarts=0 oom=false status=running$" <<<"$health" || unhealthy+="$service "
+done
+expect_eq "services of $(wc -w <<<"$services") restarted, OOM killed, not running or not listed" "" "$unhealthy"
+steady="$(compose logs --no-color --since "$STEADY_FROM")" || die "compose logs failed"
+require "log lines from ${STEADY_SECONDS}s of idling" "$steady"
+grep -E "$ERROR_PATTERN" <<<"$steady" >"$OUT_DIR/logs/steady-errors.log"
 steady_errors="$(wc -l <"$OUT_DIR/logs/steady-errors.log")"
-if [ "$steady_errors" = 0 ]; then pass "no error lines in ${STEADY_SECONDS}s of idling"; else
+if [ "$steady_errors" = 0 ]; then pass "no error lines in $(wc -l <<<"$steady") log lines from ${STEADY_SECONDS}s of idling"; else
   fail "$steady_errors error lines in ${STEADY_SECONDS}s of idling"
   head -c 4000 "$OUT_DIR/logs/steady-errors.log" | block
 fi
+for service in op-api op-worker; do
+  logs="$(compose logs --no-color --since "$TRAFFIC_FROM" "$service")" || die "compose logs $service failed"
+  own="$(grep -c '"level":' <<<"$logs")"
+  errors="$(grep -cE "$ERROR_PATTERN" <<<"$logs")"
+  if [ "$own" -gt 0 ] && [ "$errors" = 0 ]; then pass "$service: $own structured lines since the new traffic began, none error or fatal"; else
+    fail "$service: $own structured lines, $errors error or fatal, since the new traffic began"
+    grep -E "$ERROR_PATTERN" <<<"$logs" | cut -c1-600 | head -10 | block
+  fi
+done
 compose logs --no-color | grep -E "$ERROR_PATTERN" >"$OUT_DIR/logs/upgrade-errors.log"
 say "Error lines since the upgrade started: $(wc -l <"$OUT_DIR/logs/upgrade-errors.log")"
 head -c 4000 "$OUT_DIR/logs/upgrade-errors.log" | block
@@ -487,6 +560,8 @@ for image in $(compose config --images | sort -u); do
 done | block
 
 section "empty strings"
+# Recreating the containers discards their logs.
+compose logs --no-color -t >"$OUT_DIR/logs/upgraded.log" 2>&1
 sed -i -E 's/^((GOOGLE|GITHUB)_[A-Z_]+)=.*/\1=/' "$WORK/v3.env"
 if compose up -d --wait --wait-timeout 300 op-api op-worker op-dashboard; then
   find_proxy
@@ -500,36 +575,32 @@ else
 fi
 compose logs --no-color -t >"$OUT_DIR/logs/new.log" 2>&1
 
-# ---------------------------------------------------------------- app errors, made visible
-# Production mode drops the app's log lines. Outside production nothing
-# intercepts stdout, which is the only way to see whether api and worker fail.
-section "app logs visible"
-printf 'services:\n  op-api:\n    environment:\n      NODE_ENV: development\n  op-worker:\n    environment:\n      NODE_ENV: development\n' >"$WORK/visible-logs.yml"
-COMPOSE_ARGS+=(-f "$WORK/visible-logs.yml")
-if compose up -d --wait --wait-timeout 300 op-api op-worker op-dashboard; then
-  find_proxy
-  VISIBLE_FROM="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
-  say "Track responses: $(send_events visible_logs 1 200)"
-  wait_events visible_logs 200 180
-  sleep 120
-  compose logs --no-color --since "$VISIBLE_FROM" op-api op-worker >"$OUT_DIR/logs/visible.log" 2>&1
-  lines="$(grep -c '"level":' "$OUT_DIR/logs/visible.log")"
-  errors="$(grep -cE '"level":(50|60)' "$OUT_DIR/logs/visible.log")"
-  say "- structured lines: $lines, of which error or fatal: $errors"
-  if [ "$lines" -gt 0 ] && [ "$errors" = 0 ]; then pass "api and worker log no errors with their logs visible"; else
-    fail "api or worker errors with logs visible"
-    grep -E '"level":(50|60)' "$OUT_DIR/logs/visible.log" | sed -E 's/^[^{]*//' | cut -c1-600 | head -10 | block
-  fi
-else
-  fail "stack not healthy with NODE_ENV=development"
-fi
-say "Failed BullMQ jobs:"
-redis --scan --pattern 'bull:*:failed' | while read -r key; do echo "$key $(redis zcard "$key")"; done | block
-use_new
+# ---------------------------------------------------------------- what the new logs hold
+section "logs"
+cat "$OUT_DIR/logs/upgraded.log" "$OUT_DIR/logs/new.log" >"$WORK/all-new.log"
+for service in op-api op-worker; do
+  logs="$(grep -E "^$service-[0-9]" "$WORK/all-new.log")"
+  own="$(grep -c '"level":' <<<"$logs")"
+  say "- $service: $own structured lines, $(grep -cE "$ERROR_PATTERN" <<<"$logs") error or fatal, $(grep -cE '"source":"std(out|err)"' <<<"$logs") re-logged from captured stdout or stderr"
+  if [ "$own" -gt 0 ]; then pass "$service has its own log lines"; else fail "$service has no log lines of its own"; fi
+  grep -E '"source":"std(out|err)"' <<<"$logs" | grep -oE '\\"name\\":\\"[^\\]*' | sed 's/.*"//' | sort | uniq -c | block
+done
+expect_no_secrets "$OUT_DIR/logs/upgraded.log" "$OUT_DIR/logs/new.log"
+expect_eq "Redis answers" PONG "$(redis ping | tr -d '\r')"
+bull_keys="$(redis --scan --pattern 'bull:*' | tr -d '\r')"
+require "BullMQ keys" "$bull_keys"
+failed_jobs=0
+# Not a `while read` loop: exec would swallow the rest of the list from stdin.
+for key in $(grep ':failed$' <<<"$bull_keys"); do
+  count="$(redis zcard "$key" | tr -d '\r')"
+  say "- $key: $count"
+  failed_jobs=$((failed_jobs + count))
+done
+expect_eq "failed BullMQ jobs, over $(wc -l <<<"$bull_keys") queue keys" 0 "$failed_jobs"
 
 section "memory"
 memory_table | tee -a "$REPORT"
 
 section "result"
-if [ "$FAILED" = 0 ]; then say "All checks passed, apart from any KNOWN line above."; else say "Some checks failed."; fi
+if [ "$FAILED" = 0 ]; then say "All checks passed."; else say "Some checks failed."; fi
 exit "$FAILED"

@@ -3,10 +3,13 @@
 name: c2c upgrade rehearsal
 
 on:
+  push: # temporary, removed before the pull request is merged
+    branches: [ci/build-images]
+    paths: [.github/rehearsal/**]
   workflow_dispatch:
     inputs:
       version:
-        description: Image version to upgrade to (empty reads the tag in UPSTREAM.md)
+        description: Image tag to upgrade to (empty keeps the tags in compose.v3.yml)
         required: false
         type: string
       redpanda_memory:
@@ -41,8 +44,7 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
           REDPANDA_MEMORY: ${{ inputs.redpanda_memory || '1G' }}
         run: |
-          VERSION="${INPUT_VERSION:-$(sed -n 's/^- Tag: `v\(.*\)`$/\1/p' UPSTREAM.md)}" \
-            OUT_DIR="$RUNNER_TEMP/rehearsal" .github/rehearsal/rehearse.sh
+          VERSION="$INPUT_VERSION" OUT_DIR="$RUNNER_TEMP/rehearsal" .github/rehearsal/rehearse.sh
       - name: Publish the report
         if: always()
         run: cat "$RUNNER_TEMP/rehearsal/report.md" >> "$GITHUB_STEP_SUMMARY" || true
