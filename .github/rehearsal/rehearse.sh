@@ -154,7 +154,8 @@ identity_rows() {
 
 expect_log() { # service text description
   local deadline=$(($(now) + 60))
-  until compose logs --no-color "$1" | grep -qF -- "$2"; do
+  # Captured first: under pipefail, grep -q closing a pipe early reads as a miss.
+  until grep -qF -- "$2" <<<"$(compose logs --no-color "$1")"; do
     [ "$(now)" -lt "$deadline" ] || { fail "$3: '$2' is not in docker logs of $1"; return; }
     sleep 3
   done
