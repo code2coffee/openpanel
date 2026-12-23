@@ -1,0 +1,53 @@
+# Upgrades a throwaway OpenPanel 2.3.0 with made-up data to the images published
+# by c2c-images.yml. Touches no real server or credential.
+name: c2c upgrade rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Image tag to upgrade to (empty keeps the tags in compose.v3.yml)
+        required: false
+        type: string
+      redpanda_memory:
+        description: Redpanda --memory
+        type: choice
+        options: [1G, 2G]
+        default: 1G
+
+permissions: {}
+
+concurrency:
+  group: c2c-upgrade-rehearsal
+  cancel-in-progress: true
+
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+      - name: Rehearse
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REDPANDA_MEMORY: ${{ inputs.redpanda_memory || '1G' }}
+        run: |
+          VERSION="$INPUT_VERSION" OUT_DIR="$RUNNER_TEMP/rehearsal" .github/rehearsal/rehearse.sh
+      - name: Publish the report
+        if: always()
+        run: cat "$RUNNER_TEMP/rehearsal/report.md" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: rehearsal
+          path: ${{ runner.temp }}/rehearsal
+          retention-days: 14

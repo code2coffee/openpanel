@@ -1,0 +1,7 @@
+# Stands in for the reverse proxy in front of the install (the checklist's
+# compose has none): HTTPS on one domain, /api stripped and sent to the api.
+services:
+  op-proxy:
+    image: caddy:2-alpine
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile
