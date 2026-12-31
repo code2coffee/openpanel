@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, useRouter } from '@tanstack/react-router';
 import { PageHeader } from '@/components/page-header';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePageTabs } from '@/hooks/use-page-tabs';
+import { useTranslation } from '@/i18n';
 import { createProjectTitle, PAGE_TITLES } from '@/utils/title';
 
 export const Route = createFileRoute(
@@ -21,10 +22,12 @@ export const Route = createFileRoute(
 
 function Component() {
   const router = useRouter();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
 
   const { activeTab, tabs } = usePageTabs([
-    { id: 'notifications', label: 'Notifications' },
-    { id: 'rules', label: 'Rules' },
+    { id: 'notifications', label: t('notifications.tabNotifications') },
+    { id: 'rules', label: t('notifications.tabRules') },
   ]);
 
   const handleTabChange = (tabId: string) => {
@@ -37,8 +40,12 @@ function Component() {
   return (
     <div className="container p-8">
       <PageHeader
-        description="See notifications and manage your rules when to get notifications"
-        title="Notifications"
+        description={
+          isZh
+            ? '查看通知记录并管理通知触发规则'
+            : 'See notifications and manage your rules when to get notifications'
+        }
+        title={t('notifications.title')}
       />
 
       <Tabs

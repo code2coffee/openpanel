@@ -1,16 +1,19 @@
 import { useRouteContext } from '@tanstack/react-router';
+import { useTranslation } from '@/i18n';
 import { op } from '@/utils/op';
 
 const PUBLIC_FEEDBACK_URL = 'https://feedback.openpanel.dev';
 
 export function FeedbackButton({
   className,
-  children = 'Give feedback',
+  children,
 }: {
   className?: string;
   children?: React.ReactNode;
 }) {
   const context = useRouteContext({ strict: false });
+  const { t } = useTranslation();
+  const content = children ?? t('common.giveFeedback');
 
   // The widget is not loaded on a self-hosted install.
   if (context.isSelfHosted !== false) {
@@ -21,7 +24,7 @@ export function FeedbackButton({
         rel="noopener noreferrer"
         target="_blank"
       >
-        {children}
+        {content}
       </a>
     );
   }
@@ -44,7 +47,7 @@ export function FeedbackButton({
       }}
       type="button"
     >
-      {children}
+      {content}
     </button>
   );
 }

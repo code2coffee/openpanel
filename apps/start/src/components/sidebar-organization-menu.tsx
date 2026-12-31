@@ -20,6 +20,7 @@ import {
 } from './ui/dropdown-menu';
 import { useAppContext } from '@/hooks/use-app-context';
 import { useOrganizationAccess } from '@/hooks/use-organization-access';
+import { useTranslation } from '@/i18n';
 import { pushModal } from '@/modals';
 import type { RouterOutputs } from '@/trpc/client';
 import { cn } from '@/utils/cn';
@@ -32,6 +33,7 @@ export default function SidebarOrganizationMenu({
   const { isSelfHosted } = useAppContext();
   const { organizationId } = useParams({ strict: false });
   const { isAdmin } = useOrganizationAccess(organizationId);
+  const { t } = useTranslation();
 
   return (
     <>
@@ -42,7 +44,7 @@ export default function SidebarOrganizationMenu({
         to="/$organizationId"
       >
         <SidebarIcon icon={LayoutListIcon} />
-        <div className="flex-1">Projects</div>
+        <div className="flex-1">{t('sidebar.projects')}</div>
       </Link>
       <Link
         activeOptions={{ exact: true }}
@@ -51,7 +53,7 @@ export default function SidebarOrganizationMenu({
         to="/$organizationId/settings"
       >
         <SidebarIcon icon={CogIcon} />
-        <div className="flex-1">Settings</div>
+        <div className="flex-1">{t('sidebar.settings')}</div>
       </Link>
       {isAdmin && !isSelfHosted && (
         <Link
@@ -61,7 +63,7 @@ export default function SidebarOrganizationMenu({
           to="/$organizationId/billing"
         >
           <SidebarIcon icon={CreditCardIcon} />
-          <div className="flex-1">Billing</div>
+          <div className="flex-1">{t('sidebar.billing')}</div>
           {(() => {
             if (!organization) {
               return null;
@@ -86,7 +88,7 @@ export default function SidebarOrganizationMenu({
           to="/$organizationId/members"
         >
           <SidebarIcon icon={UsersIcon} />
-          <div className="flex-1">Members</div>
+          <div className="flex-1">{t('sidebar.members')}</div>
         </Link>
       )}
     </>
@@ -96,17 +98,18 @@ export default function SidebarOrganizationMenu({
 export function ActionCTAButton() {
   const { organizationId } = useParams({ strict: false });
   const { isAdmin } = useOrganizationAccess(organizationId);
+  const { t } = useTranslation();
 
   const ACTIONS = [
     ...(isAdmin
       ? [
           {
-            label: 'Create a project',
+            label: t('sidebar.createProject'),
             icon: PlusIcon,
             onClick: () => pushModal('AddProject'),
           },
           {
-            label: 'Invite a user',
+            label: t('sidebar.inviteUser'),
             icon: UsersIcon,
             onClick: () => pushModal('CreateInvite'),
           },

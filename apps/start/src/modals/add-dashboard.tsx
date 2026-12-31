@@ -10,6 +10,7 @@ import { InputWithLabel } from '@/components/forms/input-with-label';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { useAppParams } from '@/hooks/use-app-params';
+import { useTranslation } from '@/i18n';
 import { handleError, useTRPC } from '@/integrations/trpc/react';
 
 const validator = z.object({
@@ -24,6 +25,8 @@ export interface AddDashboardProps {
 
 export default function AddDashboard({ name }: AddDashboardProps = {}) {
   const { projectId, organizationId } = useAppParams();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const router = useRouter();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -46,8 +49,8 @@ export default function AddDashboard({ name }: AddDashboardProps = {}) {
             dashboardId: res.id,
           },
         });
-        toast('Success', {
-          description: 'Dashboard created.',
+        toast(isZh ? '操作成功' : 'Success', {
+          description: isZh ? '仪表盘已创建。' : 'Dashboard created.',
         });
         queryClient.invalidateQueries(trpc.dashboard.list.pathFilter());
         popModal();
@@ -58,7 +61,7 @@ export default function AddDashboard({ name }: AddDashboardProps = {}) {
 
   return (
     <ModalContent>
-      <ModalHeader title="Add dashboard" />
+      <ModalHeader title={isZh ? '新建仪表盘' : 'Add dashboard'} />
       <form
         className="flex flex-col gap-4"
         onSubmit={handleSubmit(({ name }) => {
@@ -69,16 +72,16 @@ export default function AddDashboard({ name }: AddDashboardProps = {}) {
         })}
       >
         <InputWithLabel
-          label="Name"
-          placeholder="Name of the dashboard"
+          label={t('common.name')}
+          placeholder={isZh ? '仪表盘名称' : 'Name of the dashboard'}
           {...register('name')}
         />
         <DialogFooter>
           <Button onClick={() => popModal()} type="button" variant="outline">
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button disabled={!formState.isDirty} type="submit">
-            Create
+            {t('common.create')}
           </Button>
         </DialogFooter>
       </form>

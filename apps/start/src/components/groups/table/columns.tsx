@@ -4,6 +4,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { ColumnCreatedAt } from '@/components/column-created-at';
 import { Badge } from '@/components/ui/badge';
 import { useAppParams } from '@/hooks/use-app-params';
+import { useTranslation } from '@/i18n';
 
 export type IServiceGroupWithStats = IServiceGroup & {
   memberCount: number;
@@ -12,11 +13,13 @@ export type IServiceGroupWithStats = IServiceGroup & {
 
 export function useGroupColumns(): ColumnDef<IServiceGroupWithStats>[] {
   const { organizationId, projectId } = useAppParams();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
 
   return [
     {
       accessorKey: 'name',
-      header: 'Name',
+      header: t('common.name'),
       cell: ({ row }) => {
         const group = row.original;
         return (
@@ -41,19 +44,19 @@ export function useGroupColumns(): ColumnDef<IServiceGroupWithStats>[] {
     },
     {
       accessorKey: 'type',
-      header: 'Type',
+      header: t('common.type'),
       cell: ({ row }) => <Badge variant="outline">{row.original.type}</Badge>,
     },
     {
       accessorKey: 'memberCount',
-      header: 'Members',
+      header: t('groups.members'),
       cell: ({ row }) => (
         <span className="tabular-nums">{row.original.memberCount}</span>
       ),
     },
     {
       accessorKey: 'lastActiveAt',
-      header: 'Last active',
+      header: isZh ? '最近活跃' : 'Last active',
       size: ColumnCreatedAt.size,
       cell: ({ row }) =>
         row.original.lastActiveAt ? (
@@ -64,7 +67,7 @@ export function useGroupColumns(): ColumnDef<IServiceGroupWithStats>[] {
     },
     {
       accessorKey: 'createdAt',
-      header: 'Created',
+      header: t('common.createdAt'),
       size: ColumnCreatedAt.size,
       cell: ({ row }) => (
         <ColumnCreatedAt>{row.original.createdAt}</ColumnCreatedAt>

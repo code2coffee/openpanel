@@ -1,4 +1,7 @@
-import { IMPORT_PROVIDERS } from '@openpanel/core/modules/import/import.constants';
+import {
+  IMPORT_PROVIDERS,
+  type ImportProviderId,
+} from '@openpanel/core/modules/import/import.constants';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { formatDistanceToNow } from 'date-fns';
@@ -30,6 +33,7 @@ import {
 } from '@/components/ui/table';
 import { Tooltiper } from '@/components/ui/tooltip';
 import { useAppParams } from '@/hooks/use-app-params';
+import { type TranslationKey, useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { pushModal } from '@/modals';
 
@@ -39,10 +43,40 @@ export const Route = createFileRoute(
   component: ImportsSettings,
 });
 
+const IMPORT_PROVIDER_DESCRIPTION_KEYS = {
+  umami: 'imports.providerDescriptions.umami',
+  mixpanel: 'imports.providerDescriptions.mixpanel',
+  amplitude: 'imports.providerDescriptions.amplitude',
+} as const satisfies Record<ImportProviderId, TranslationKey>;
+
+function getImportProviderDescription(
+  provider: (typeof IMPORT_PROVIDERS)[number],
+  t: (key: TranslationKey) => string
+) {
+  const key = (
+    IMPORT_PROVIDER_DESCRIPTION_KEYS as Record<
+      string,
+      TranslationKey | undefined
+    >
+  )[provider.id];
+  return key ? t(key) : provider.description;
+}
+
 function ImportsSettings() {
   const { projectId } = useAppParams();
+  const { locale, localeMeta, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+
+  const statusLabels: Record<string, string> = isZh
+    ? {
+        pending: '待处理',
+        processing: '处理中',
+        completed: '已完成',
+        failed: '失败',
+      }
+    : {};
 
   const importsQuery = useQuery(
     trpc.import.list.queryOptions(
@@ -57,8 +91,10 @@ function ImportsSettings() {
   const deleteImport = useMutation(
     trpc.import.delete.mutationOptions({
       onSuccess: () => {
-        toast.success('Import deleted', {
-          description: 'The import has been successfully deleted.',
+        toast.success(isZh ? '导入任务已删除' : 'Import deleted', {
+          description: isZh
+            ? '该导入任务已成功删除。'
+            : 'The import has been successfully deleted.',
         });
         queryClient.invalidateQueries(trpc.import.list.pathFilter());
       },
@@ -68,8 +104,10 @@ function ImportsSettings() {
   const retryImport = useMutation(
     trpc.import.retry.mutationOptions({
       onSuccess: () => {
-        toast.success('Import retried', {
-          description: 'The import has been queued for processing again.',
+        toast.success(isZh ? '已重新加入队列' : 'Import retried', {
+          description: isZh
+            ? '该导入任务已重新排队等待处理。'
+            : 'The import has been queued for processing again.',
         });
         queryClient.invalidateQueries(trpc.import.list.pathFilter());
       },
@@ -108,7 +146,7 @@ function ImportsSettings() {
         >
           <Badge className="capitalize" variant={variants[status] || 'default'}>
             {icons[status] || null}
-            {status}
+            {statusLabels[status] ?? status}
           </Badge>
         </Tooltiper>
       );
@@ -117,7 +155,7 @@ function ImportsSettings() {
     return (
       <Badge className="capitalize" variant={variants[status] || 'default'}>
         {icons[status] || null}
-        {status}
+        {statusLabels[status] ?? status}
       </Badge>
     );
   };
@@ -128,7 +166,7 @@ function ImportsSettings() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {IMPORT_PROVIDERS.map((provider) => (
             <IntegrationCard
-              description={provider.description}
+              description={getImportProviderDescription(provider, t)}
               icon={
                 <IntegrationCardLogoImage
                   backgroundColor={provider.backgroundColor}
@@ -145,7 +183,7 @@ function ImportsSettings() {
                   variant="ghost"
                 >
                   <Download className="mr-2 h-4 w-4" />
-                  Import Data
+                  {isZh ? '导入数据' : 'Import Data'}
                 </Button>
               </IntegrationCardFooter>
             </IntegrationCard>
@@ -154,18 +192,22 @@ function ImportsSettings() {
       </div>
 
       <div>
-        <h3 className="mb-4 font-medium text-lg">Import History</h3>
+        <h3 className="mb-4 font-medium text-lg">
+          {isZh ? '导入记录' : 'Import History'}
+        </h3>
 
         <div className="rounded-lg border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Provider</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Progress</TableHead>
-                <TableHead>Config</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{isZh ? '数据源' : 'Provider'}</TableHead>
+                <TableHead>{t('common.createdAt')}</TableHead>
+                <TableHead>{t('common.status')}</TableHead>
+                <TableHead>{isZh ? '进度' : 'Progress'}</TableHead>
+                <TableHead>{isZh ? '配置' : 'Config'}</TableHead>
+                <TableHead className="text-right">
+                  {t('common.actions')}
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -173,9 +215,13 @@ function ImportsSettings() {
                 <TableRow>
                   <TableCell colSpan={6}>
                     <EmptyState
-                      description="Imports from other analytics tools show up here with their progress."
+                      description={
+                        isZh
+                          ? '从其他分析工具导入的数据任务及进度会显示在此处。'
+                          : 'Imports from other analytics tools show up here with their progress.'
+                      }
                       icon={ImportIcon}
-                      title="No imports yet"
+                      title={isZh ? '暂无导入记录' : 'No imports yet'}
                       variant="inline"
                     />
                   </TableCell>
@@ -217,6 +263,7 @@ function ImportsSettings() {
                   <TableCell>
                     {formatDistanceToNow(new Date(imp.createdAt), {
                       addSuffix: true,
+                      locale: localeMeta.dateFnsLocale,
                     })}
                   </TableCell>
                   <TableCell>
@@ -233,13 +280,21 @@ function ImportsSettings() {
                     {imp.totalEvents > 0 ? (
                       <div className="space-y-1 tabular-nums">
                         <div className="text-sm">
-                          {imp.processedEvents.toLocaleString()}
+                          {imp.processedEvents.toLocaleString(
+                            localeMeta.intlLocale
+                          )}
                           {' / '}
                           <Tooltiper
-                            content="Estimated number of events. Can be inaccurate depending on the provider."
+                            content={
+                              isZh
+                                ? '预估事件总数，具体数值可能因数据源不同而存在偏差。'
+                                : 'Estimated number of events. Can be inaccurate depending on the provider.'
+                            }
                             tooltipClassName="max-w-xs"
                           >
-                            {imp.totalEvents.toLocaleString()}{' '}
+                            {imp.totalEvents.toLocaleString(
+                              localeMeta.intlLocale
+                            )}{' '}
                             <InfoIcon className="relative -top-px inline-block h-4 w-4" />
                           </Tooltiper>
                         </div>
@@ -256,9 +311,11 @@ function ImportsSettings() {
                       </div>
                     ) : imp.totalEvents === -1 ? (
                       <div className="text-sm tabular-nums">
-                        {imp.processedEvents.toLocaleString()}
+                        {imp.processedEvents.toLocaleString(
+                          localeMeta.intlLocale
+                        )}
                         {' / '}
-                        N/A
+                        {t('common.na')}
                       </div>
                     ) : (
                       '-'
@@ -274,7 +331,7 @@ function ImportsSettings() {
                       }
                       tooltipClassName="max-w-xs"
                     >
-                      <Badge>Config</Badge>
+                      <Badge>{isZh ? '配置' : 'Config'}</Badge>
                     </Tooltiper>
                   </TableCell>
                   <TableCell className="space-x-2 text-right">
@@ -284,7 +341,7 @@ function ImportsSettings() {
                         size="sm"
                         variant="outline"
                       >
-                        Retry
+                        {t('common.retry')}
                       </Button>
                     )}
                     <Button
@@ -292,7 +349,7 @@ function ImportsSettings() {
                       size="sm"
                       variant="ghost"
                     >
-                      Delete
+                      {t('common.delete')}
                     </Button>
                   </TableCell>
                 </TableRow>

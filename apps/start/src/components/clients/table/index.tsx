@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table/data-table';
 import { DataTableToolbar } from '@/components/ui/data-table/data-table-toolbar';
 import { useTable } from '@/components/ui/data-table/use-table';
+import { useTranslation } from '@/i18n';
 import { pushModal } from '@/modals';
 import type { RouterOutputs } from '@/trpc/client';
 
@@ -14,6 +15,7 @@ interface Props {
 
 export const ClientsTable = ({ query }: Props) => {
   const columns = useColumns();
+  const { t } = useTranslation();
   const { data, isLoading, isError } = query;
 
   const { table } = useTable({
@@ -32,7 +34,7 @@ export const ClientsTable = ({ query }: Props) => {
           onClick={() => pushModal('AddClient')}
           responsive
         >
-          Create client
+          {t('settings.createClient')}
         </Button>
       </DataTableToolbar>
       <DataTable error={isError} loading={isLoading} table={table} />

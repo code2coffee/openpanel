@@ -5,7 +5,6 @@ import { ChevronRightIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { SerieIcon } from '../report-chart/common/serie-icon';
 import { Widget, WidgetBody } from '../widget';
-import { OVERVIEW_COLUMNS_NAME } from './overview-constants';
 import OverviewDetailsButton from './overview-details-button';
 import {
   OverviewLineChart,
@@ -25,6 +24,7 @@ import {
 import { useOverviewOptions } from './useOverviewOptions';
 import { useOverviewWidgetV2 } from './useOverviewWidget';
 import { useEventQueryFilters } from '@/hooks/use-event-query-filters';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { pushModal } from '@/modals';
 import { countries } from '@/translations/countries';
@@ -43,18 +43,20 @@ export default function OverviewTopGeo({
   const [filters, setFilter] = useEventQueryFilters();
   const [searchQuery, setSearchQuery] = useState('');
   const isPageFilter = filters.find((filter) => filter.name === 'path');
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const [widget, setWidget, widgets] = useOverviewWidgetV2('geo', {
     country: {
-      title: 'Top countries',
-      btn: 'Countries',
+      title: isZh ? '国家/地区分布' : 'Top countries',
+      btn: isZh ? '国家/地区' : 'Countries',
     },
     region: {
-      title: 'Top regions',
-      btn: 'Regions',
+      title: isZh ? '省份/州分布' : 'Top regions',
+      btn: isZh ? '省份/州' : 'Regions',
     },
     city: {
-      title: 'Top cities',
-      btn: 'Cities',
+      title: isZh ? '城市分布' : 'Top cities',
+      btn: isZh ? '城市' : 'Cities',
     },
   });
 
@@ -120,7 +122,9 @@ export default function OverviewTopGeo({
           className="border-b-0 pb-2"
           onSearchChange={setSearchQuery}
           onTabChange={setWidget}
-          searchPlaceholder={`Search ${widget.btn.toLowerCase()}`}
+          searchPlaceholder={
+            isZh ? `搜索${widget.btn}` : `Search ${widget.btn.toLowerCase()}`
+          }
           searchValue={searchQuery}
           tabs={tabs}
         />
@@ -143,7 +147,7 @@ export default function OverviewTopGeo({
           ) : (
             <OverviewWidgetTableGeneric
               column={{
-                name: OVERVIEW_COLUMNS_NAME[widget.key],
+                name: t(`overview.columns.${widget.key}`),
                 render(item) {
                   return (
                     <div className="row relative min-w-0 items-center gap-2">
@@ -176,7 +180,7 @@ export default function OverviewTopGeo({
                         )}
                         {(countries[item.name as keyof typeof countries] ??
                           item.name) ||
-                          'Not set'}
+                          (isZh ? '未设置' : 'Not set')}
                       </button>
                     </div>
                   );
@@ -199,7 +203,7 @@ export default function OverviewTopGeo({
           <div className="flex-1" />
           <OverviewViewToggle />
           <span className="ml-2 pr-2 text-muted-foreground text-sm">
-            Geo data provided by{' '}
+            {isZh ? '地理数据由 ' : 'Geo data provided by '}
             <a
               className="hover:underline"
               href="https://www.maxmind.com"
@@ -208,12 +212,13 @@ export default function OverviewTopGeo({
             >
               MaxMind
             </a>
+            {isZh ? ' 提供' : ''}
           </span>
         </WidgetFooter>
       </Widget>
       <Widget className="col-span-6 md:col-span-3">
         <WidgetHead>
-          <div className="title">Map</div>
+          <div className="title">{isZh ? '地图' : 'Map'}</div>
         </WidgetHead>
         <WidgetBody>
           <OverviewMap projectId={projectId} shareId={shareId} />

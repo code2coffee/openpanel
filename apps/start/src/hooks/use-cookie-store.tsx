@@ -7,6 +7,8 @@ import { z } from 'zod';
 
 const VALID_COOKIES = [
   'ui-theme',
+  'ui-locale',
+  'ui-locale-map',
   'chartType',
   'range',
   'supporter-prompt-closed',
@@ -14,6 +16,22 @@ const VALID_COOKIES = [
   'last-auth-provider',
 ] as const;
 const COOKIE_EVENT_NAME = '__cookie-change';
+
+const LANGUAGE_COOKIE_KEYS = new Set<string>(['ui-locale', 'ui-locale-map']);
+const MS_PER_SECOND = 1000;
+
+export function getCookieExpires(
+  key: string,
+  cookieMaxAgeSeconds: number,
+  nowMs = Date.now()
+): Date {
+  // Language cookies convert maxAge (seconds) to milliseconds for Expires;
+  // leave unrelated cookies untouched to match existing behavior.
+  const offsetMs = LANGUAGE_COOKIE_KEYS.has(key)
+    ? cookieMaxAgeSeconds * MS_PER_SECOND
+    : cookieMaxAgeSeconds;
+  return new Date(nowMs + offsetMs);
+}
 
 const setCookieFn = createServerFn({ method: 'POST' })
   .inputValidator(
@@ -31,7 +49,7 @@ const setCookieFn = createServerFn({ method: 'POST' })
     setCookie(key, value, {
       maxAge: cookieMaxAge,
       path: '/',
-      expires: new Date(Date.now() + cookieMaxAge),
+      expires: getCookieExpires(key, cookieMaxAge),
     });
   });
 

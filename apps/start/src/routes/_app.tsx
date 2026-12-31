@@ -12,6 +12,7 @@ import { EventDrawer } from '@/components/events/event-drawer';
 import { Sidebar } from '@/components/sidebar';
 import { buttonVariants } from '@/components/ui/button';
 import { useAppContext } from '@/hooks/use-app-context';
+import { useTranslation } from '@/i18n';
 import { cn } from '@/utils/cn';
 import { isSignedIn } from '@/utils/route-session';
 
@@ -26,14 +27,15 @@ export const Route = createFileRoute('/_app')({
 
 function AppLayout() {
   const { isMaintenance } = useAppContext();
+  const { t } = useTranslation();
   useChatShortcut();
 
   if (isMaintenance) {
     return (
       <EmptyState
-        description="We're doing maintenance right now. Check back in a little while."
+        description={t('errors.maintenanceDesc')}
         icon={ConstructionIcon}
-        title="Maintenance mode"
+        title={t('errors.maintenanceTitle')}
         variant="page"
       >
         <a
@@ -42,7 +44,7 @@ function AppLayout() {
           rel="noopener noreferrer"
           target="_blank"
         >
-          Check out our status page
+          {t('errors.statusPage')}
         </a>
       </EmptyState>
     );

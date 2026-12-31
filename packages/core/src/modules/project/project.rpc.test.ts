@@ -165,3 +165,61 @@ test('update accepts filled, null-operator and filterless exclude rules', async 
 
   expect(updates).toEqual([expect.objectContaining({ filters })]);
 });
+
+test('update passes defaultLocale through (set, null, omitted) and rejects unsupported locales', async () => {
+  const { caller, updates } = await updateCallerRecordingInput();
+
+  await caller.update({ id: 'proj_1', defaultLocale: 'zh-CN' });
+  await caller.update({ id: 'proj_1', defaultLocale: null });
+  await caller.update({ id: 'proj_1', name: 'Keep locale' });
+
+  expect(updates).toEqual([
+    expect.objectContaining({ defaultLocale: 'zh-CN' }),
+    expect.objectContaining({ defaultLocale: null }),
+    expect.objectContaining({ defaultLocale: undefined }),
+  ]);
+
+  await expect(
+    caller.update({
+      id: 'proj_1',
+      defaultLocale: 'fr' as 'en',
+    })
+  ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+});
+
+test('update rejects callers without project write access before touching the project', async () => {
+  const { TRPCForbiddenError } = await import('../../rpc/errors');
+  let called = false;
+  const services = {
+    auth: {
+      requireProjectAccess: async () => {
+        throw new TRPCForbiddenError('Read-only access');
+      },
+      getOrganizationAccess: async () => ({ role: 'viewer' }),
+      getProjectAccess: async () => ({ level: 'read' }),
+      requireOrganizationAdmin: async () => {
+        throw new TRPCForbiddenError('Admin required');
+      },
+    },
+    project: {
+      getProjectById: async () => {
+        called = true;
+        return null;
+      },
+      updateProjectForOrganization: async () => {
+        called = true;
+        return null;
+      },
+    },
+  } as unknown as Services;
+  const { ctx } = stubHttpCtx({ services });
+  const trpcCtx = await makeTrpcContext(ctx, new Headers(), {
+    cookieOptions: COOKIE_OPTIONS,
+  });
+  const caller = projectRouter.createCaller(trpcCtx);
+
+  await expect(
+    caller.update({ id: 'proj_1', defaultLocale: 'zh-CN' })
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  expect(called).toBe(false);
+});

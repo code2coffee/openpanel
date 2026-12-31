@@ -7,6 +7,7 @@ import {
 import FullPageLoadingState from '@/components/full-page-loading-state';
 import { PageHeader } from '@/components/page-header';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useTranslation } from '@/i18n';
 import { createProjectTitle, PAGE_TITLES } from '@/utils/title';
 
 export const Route = createFileRoute(
@@ -36,18 +37,19 @@ export const Route = createFileRoute(
 function ProjectDashboard() {
   const router = useRouter();
   const location = useLocation();
+  const { t } = useTranslation();
   const tab = location.pathname.split('/').pop();
 
   const settingsTabs = [
-    { id: 'details', label: 'Details' },
-    { id: 'events', label: 'Events' },
-    { id: 'clients', label: 'Clients / API keys' },
-    { id: 'tracking', label: 'Tracking script' },
-    { id: 'mcp', label: 'MCP' },
-    { id: 'widgets', label: 'Widgets' },
-    { id: 'imports', label: 'Imports' },
-    { id: 'gsc', label: 'Google Search' },
-    { id: 'ai', label: 'AI' },
+    { id: 'details', label: t('language.projectTabs.details') },
+    { id: 'events', label: t('language.projectTabs.events') },
+    { id: 'clients', label: t('language.projectTabs.clients') },
+    { id: 'tracking', label: t('language.projectTabs.tracking') },
+    { id: 'mcp', label: t('language.projectTabs.mcp') },
+    { id: 'widgets', label: t('language.projectTabs.widgets') },
+    { id: 'imports', label: t('language.projectTabs.imports') },
+    { id: 'gsc', label: t('language.projectTabs.gsc') },
+    { id: 'ai', label: t('language.projectTabs.ai') },
   ];
 
   const handleTabChange = (tabId: string) => {
@@ -60,8 +62,8 @@ function ProjectDashboard() {
   return (
     <div className="container p-8">
       <PageHeader
-        description="Manage your project settings here"
-        title="Project settings"
+        description={t('language.projectSettingsDescription')}
+        title={t('language.projectSettingsTitle')}
       />
 
       <Tabs className="mt-2 mb-8" onValueChange={handleTabChange} value={tab}>

@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { zAiSearch } from '@/hooks/use-ai-filters';
 import { usePageTabs } from '@/hooks/use-page-tabs';
+import { useTranslation } from '@/i18n';
 import { createProjectTitle, PAGE_TITLES } from '@/utils/title';
 
 export const Route = createFileRoute(
@@ -23,10 +24,12 @@ export const Route = createFileRoute(
 function Component() {
   const router = useRouter();
   const { projectId } = Route.useParams();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const { activeTab, tabs } = usePageTabs([
-    { id: 'ai', label: 'Overview' },
-    { id: 'traces', label: 'Traces' },
-    { id: 'generations', label: 'Calls' },
+    { id: 'ai', label: t('ai.tabOverview') },
+    { id: 'traces', label: t('ai.tabTraces') },
+    { id: 'generations', label: isZh ? '调用记录' : 'Calls' },
   ]);
 
   const handleTabChange = (tabId: string) => {
@@ -40,7 +43,11 @@ function Component() {
   return (
     <div className="container p-8">
       <PageHeader
-        description="Every model call your product makes: cost, tokens, latency and errors, tied to the profiles and sessions behind them"
+        description={
+          isZh
+            ? '追踪产品的每一次模型调用：成本、Token、延迟与错误，关联背后的用户画像与会话'
+            : 'Every model call your product makes: cost, tokens, latency and errors, tied to the profiles and sessions behind them'
+        }
         title={
           <span className="row items-center gap-2">
             AI

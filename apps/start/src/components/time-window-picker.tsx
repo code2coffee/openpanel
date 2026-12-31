@@ -20,6 +20,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
+import { useI18n } from '@/i18n';
 import { cn } from '@/utils/cn';
 import { formatDate, formatDateTime } from '@/utils/date';
 import { shouldIgnoreKeypress } from '@/utils/should-ignore-keypress';
@@ -59,14 +60,14 @@ interface Props {
   size?: ButtonProps['size'];
 }
 
-function formatWindowLabel(bounds: TimeWindowBounds): string {
+function formatWindowLabel(bounds: TimeWindowBounds, locale: string): string {
   if (bounds.unit === 'minute') {
-    return `${formatDateTime(bounds.start)} – ${formatDateTime(bounds.end)}`;
+    return `${formatDateTime(bounds.start, locale)} – ${formatDateTime(bounds.end, locale)}`;
   }
   if (isSameDay(bounds.start, bounds.end)) {
-    return formatDate(bounds.start);
+    return formatDate(bounds.start, locale);
   }
-  return `${formatDate(bounds.start)} – ${formatDate(bounds.end)}`;
+  return `${formatDate(bounds.start, locale)} – ${formatDate(bounds.end, locale)}`;
 }
 
 export function TimeWindowPicker({
@@ -83,6 +84,7 @@ export function TimeWindowPicker({
   size,
 }: Props) {
   const { isBelowSm } = useBreakpoint('sm');
+  const { locale, localeMeta, t } = useI18n();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange | undefined>();
   const [customDaysKey, setCustomDaysKey] = useState(0);
@@ -92,9 +94,11 @@ export function TimeWindowPicker({
     () => resolveTimeWindow(value, startDate, endDate),
     [value, startDate, endDate]
   );
+  const presetLabel = (range: IChartRange) =>
+    t(`timeWindow.presets.${range}` as const);
   const triggerLabel = isCustom
-    ? formatWindowLabel(bounds)
-    : timeWindows[value]?.label;
+    ? formatWindowLabel(bounds, localeMeta.intlLocale)
+    : presetLabel(value);
 
   const applyBounds = useCallback(
     (next: TimeWindowBounds, nextInterval: IInterval | null | undefined) => {
@@ -228,9 +232,11 @@ export function TimeWindowPicker({
           <div className="flex flex-col sm:flex-row">
             <div className="col gap-2 border-b p-2 sm:w-44 sm:border-r sm:border-b-0">
               <div className="flex items-center gap-2 px-2 pt-1">
-                <span className="text-muted-foreground text-sm">Last</span>
+                <span className="whitespace-nowrap text-muted-foreground text-sm">
+                  {locale === 'zh-CN' ? '最近' : 'Last'}
+                </span>
                 <InputEnter
-                  aria-label="Number of days"
+                  aria-label={t('timeWindow.lastNDays')}
                   className="h-7 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   inputMode="numeric"
                   key={customDaysKey}
@@ -242,7 +248,9 @@ export function TimeWindowPicker({
                   type="number"
                   value=""
                 />
-                <span className="text-muted-foreground text-sm">days</span>
+                <span className="whitespace-nowrap text-muted-foreground text-sm">
+                  {locale === 'zh-CN' ? '天' : 'days'}
+                </span>
               </div>
               <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 sm:flex sm:flex-col">
                 {PRESET_GROUPS.map((group) => (
@@ -260,7 +268,7 @@ export function TimeWindowPicker({
                           onClick={() => selectPreset(range)}
                           type="button"
                         >
-                          <span>{preset.label}</span>
+                          <span>{presetLabel(range)}</span>
                           <kbd
                             aria-hidden
                             className="hidden rounded border border-border bg-def-200 px-1 font-mono text-2xs text-muted-foreground sm:inline"
@@ -283,6 +291,7 @@ export function TimeWindowPicker({
                   isBelowSm ? 0 : DESKTOP_MONTHS - 1
                 )}
                 disabled={{ after: endOfDay(new Date()) }}
+                locale={localeMeta.dateFnsLocale}
                 mode="range"
                 numberOfMonths={isBelowSm ? MOBILE_MONTHS : DESKTOP_MONTHS}
                 onSelect={(range, day) => {
@@ -295,13 +304,16 @@ export function TimeWindowPicker({
               <div className="flex items-center justify-between gap-4 border-t pt-3">
                 <span className="text-muted-foreground text-sm">
                   {draft?.from
-                    ? formatWindowLabel({
-                        start: draft.from,
-                        end: draft.to ?? draft.from,
-                        unit: 'day',
-                        size: 0,
-                      })
-                    : formatWindowLabel(bounds)}
+                    ? formatWindowLabel(
+                        {
+                          start: draft.from,
+                          end: draft.to ?? draft.from,
+                          unit: 'day',
+                          size: 0,
+                        },
+                        localeMeta.intlLocale
+                      )
+                    : formatWindowLabel(bounds, localeMeta.intlLocale)}
                 </span>
                 <div className="flex gap-2">
                   <Button
@@ -310,7 +322,7 @@ export function TimeWindowPicker({
                     type="button"
                     variant="outline"
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </Button>
                   <Button
                     disabled={!canApply}
@@ -318,7 +330,7 @@ export function TimeWindowPicker({
                     size="sm"
                     type="button"
                   >
-                    Apply
+                    {t('common.apply')}
                   </Button>
                 </div>
               </div>
@@ -328,7 +340,7 @@ export function TimeWindowPicker({
       </Popover>
       <div className="hidden items-center sm:flex">
         <Button
-          aria-label="Previous period"
+          aria-label={t('timeWindow.previousPeriod')}
           className={cn(className, 'rounded-r-none px-2')}
           onClick={() => step('previous')}
           size={stepperSize}
@@ -338,7 +350,7 @@ export function TimeWindowPicker({
           <ChevronLeftIcon className="size-4" />
         </Button>
         <Button
-          aria-label="Next period"
+          aria-label={t('timeWindow.nextPeriod')}
           className={cn(className, '-ml-px rounded-l-none px-2')}
           disabled={!canStepNext}
           onClick={() => step('next')}

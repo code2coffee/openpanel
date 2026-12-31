@@ -15,6 +15,7 @@ import {
   eventQueryFiltersParser,
   useEventQueryFilters,
 } from '@/hooks/use-event-query-filters';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 
 export interface OverviewTopEventsProps {
@@ -35,26 +36,28 @@ export default function OverviewTopEvents({
     trpc.overview.topConversions.queryOptions({ projectId, shareId })
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
 
   const [widget, setWidget, widgets] = useOverviewWidgetV2('ev', {
     your: {
-      title: 'Events',
-      btn: 'Events',
+      title: isZh ? '事件' : 'Events',
+      btn: isZh ? '事件' : 'Events',
       meta: {
         type: 'events' as const,
       },
     },
     conversions: {
-      title: 'Conversions',
-      btn: 'Conversions',
+      title: isZh ? '转化' : 'Conversions',
+      btn: isZh ? '转化' : 'Conversions',
       hide: !conversions || conversions.length === 0,
       meta: {
         type: 'conversions' as const,
       },
     },
     link_out: {
-      title: 'Link out',
-      btn: 'Link out',
+      title: isZh ? '外链点击' : 'Link out',
+      btn: isZh ? '外链' : 'Link out',
       meta: {
         type: 'linkOut' as const,
       },
@@ -161,7 +164,9 @@ export default function OverviewTopEvents({
           className="border-b-0 pb-2"
           onSearchChange={setSearchQuery}
           onTabChange={setWidget}
-          searchPlaceholder={`Search ${widget.btn.toLowerCase()}`}
+          searchPlaceholder={
+            isZh ? `搜索${widget.btn}` : `Search ${widget.btn.toLowerCase()}`
+          }
           searchValue={searchQuery}
           tabs={tabs}
         />

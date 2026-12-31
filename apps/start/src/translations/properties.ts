@@ -1,24 +1,49 @@
-const properties = {
-  has_profile: 'Has a profile',
-  name: 'Name',
-  path: 'Path',
-  origin: 'Origin',
-  referrer: 'Referrer',
-  referrer_name: 'Referrer name',
-  duration: 'Duration',
-  created_at: 'Created at',
-  country: 'Country',
-  city: 'City',
-  region: 'Region',
-  os: 'OS',
-  os_version: 'OS version',
-  browser: 'Browser',
-  browser_version: 'Browser version',
-  device: 'Device',
-  brand: 'Brand',
-  model: 'Model',
-};
+import { type Locale, translate } from '@/i18n';
 
-export function getPropertyLabel(property: string) {
-  return properties[property as keyof typeof properties] || property;
+const PROPERTY_KEYS = new Set([
+  'has_profile',
+  'name',
+  'path',
+  'origin',
+  'referrer',
+  'referrer_name',
+  'duration',
+  'created_at',
+  'country',
+  'city',
+  'region',
+  'os',
+  'os_version',
+  'browser',
+  'browser_version',
+  'device',
+  'brand',
+  'model',
+]);
+
+type PropertyKey =
+  | 'has_profile'
+  | 'name'
+  | 'path'
+  | 'origin'
+  | 'referrer'
+  | 'referrer_name'
+  | 'duration'
+  | 'created_at'
+  | 'country'
+  | 'city'
+  | 'region'
+  | 'os'
+  | 'os_version'
+  | 'browser'
+  | 'browser_version'
+  | 'device'
+  | 'brand'
+  | 'model';
+
+export function getPropertyLabel(property: string, locale: Locale = 'en') {
+  if (PROPERTY_KEYS.has(property)) {
+    return translate(locale, `properties.${property as PropertyKey}`);
+  }
+  return property;
 }

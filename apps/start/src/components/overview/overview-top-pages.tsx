@@ -14,6 +14,7 @@ import {
 import { useOverviewOptions } from './useOverviewOptions';
 import { useOverviewWidgetV2 } from './useOverviewWidget';
 import { useEventQueryFilters } from '@/hooks/use-event-query-filters';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { pushModal } from '@/modals';
 
@@ -30,26 +31,28 @@ export default function OverviewTopPages({
   const [filters] = useEventQueryFilters();
   const [domain, setDomain] = useQueryState('d', parseAsBoolean);
   const [searchQuery, setSearchQuery] = useState('');
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const [widget, setWidget, widgets] = useOverviewWidgetV2('pages', {
     page: {
-      title: 'Top pages',
-      btn: 'Pages',
+      title: isZh ? '热门页面' : 'Top pages',
+      btn: isZh ? '页面' : 'Pages',
     },
     entry: {
-      title: 'Entry Pages',
-      btn: 'Entries',
+      title: isZh ? '入口页面' : 'Entry Pages',
+      btn: isZh ? '入口' : 'Entries',
       meta: {
         columns: {
-          sessions: 'Entries',
+          sessions: isZh ? '入口数' : 'Entries',
         },
       },
     },
     exit: {
-      title: 'Exit Pages',
-      btn: 'Exits',
+      title: isZh ? '退出页面' : 'Exit Pages',
+      btn: isZh ? '退出' : 'Exits',
       meta: {
         columns: {
-          sessions: 'Exits',
+          sessions: isZh ? '退出数' : 'Exits',
         },
       },
     },
@@ -94,7 +97,9 @@ export default function OverviewTopPages({
           className="border-b-0 pb-2"
           onSearchChange={setSearchQuery}
           onTabChange={setWidget}
-          searchPlaceholder={`Search ${widget.btn.toLowerCase()}`}
+          searchPlaceholder={
+            isZh ? `搜索${widget.btn}` : `Search ${widget.btn.toLowerCase()}`
+          }
           searchValue={searchQuery}
           tabs={tabs}
         />
@@ -132,7 +137,13 @@ export default function OverviewTopPages({
             }}
             variant={'ghost'}
           >
-            {domain ? 'Hide domain' : 'Show domain'}
+            {domain
+              ? isZh
+                ? '隐藏域名'
+                : 'Hide domain'
+              : isZh
+                ? '显示域名'
+                : 'Show domain'}
           </Button>
         </WidgetFooter>
       </Widget>

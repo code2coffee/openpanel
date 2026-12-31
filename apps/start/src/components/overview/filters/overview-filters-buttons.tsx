@@ -27,6 +27,7 @@ import {
   useEventQueryNamesFilter,
 } from '@/hooks/use-event-query-filters';
 import { usePropertyValues } from '@/hooks/use-property-values';
+import { useTranslation } from '@/i18n';
 import { pushModal } from '@/modals';
 import type { OverviewFiltersProps } from '@/modals/overview-filters';
 import { getPropertyLabel } from '@/translations/properties';
@@ -42,6 +43,7 @@ interface OverviewFiltersButtonsProps {
 }
 
 export function OverviewFilterButton(props: OverviewFiltersProps) {
+  const { t } = useTranslation();
   return (
     <Button
       icon={FilterIcon}
@@ -53,7 +55,7 @@ export function OverviewFilterButton(props: OverviewFiltersProps) {
       responsive
       variant="outline"
     >
-      Filters
+      {t('common.filters')}
     </Button>
   );
 }
@@ -85,6 +87,8 @@ function CohortFilterPill({
   onChangeCohorts,
 }: CohortFilterPillProps) {
   const { projectId } = useAppParams();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const cohorts = useCohorts({ projectId, includeCount: false });
   const selectedIds = getCohortIds(filter);
   const cohortItems = cohorts.map((c) => ({ value: c.id, label: c.name }));
@@ -102,21 +106,30 @@ function CohortFilterPill({
         }
         type="button"
       >
-        Cohort
+        {isZh ? '分群' : 'Cohort'}
       </button>
       <DropdownMenuComposed
         items={[
-          { value: 'inCohort', label: 'In cohort' },
-          { value: 'notInCohort', label: 'Not in cohort' },
+          { value: 'inCohort', label: isZh ? '属于分群' : 'In cohort' },
+          {
+            value: 'notInCohort',
+            label: isZh ? '不属于分群' : 'Not in cohort',
+          },
         ]}
-        label="Operator"
+        label={isZh ? '运算符' : 'Operator'}
         onChange={onChangeOperator}
       >
         <button
           className="cursor-pointer border-l px-2 lowercase opacity-50 transition-colors hover:bg-accent hover:opacity-100"
           type="button"
         >
-          {filter.operator === 'inCohort' ? 'in cohort' : 'not in cohort'}
+          {filter.operator === 'inCohort'
+            ? isZh
+              ? '属于分群'
+              : 'in cohort'
+            : isZh
+              ? '不属于分群'
+              : 'not in cohort'}
         </button>
       </DropdownMenuComposed>
       <ComboboxAdvanced
@@ -133,12 +146,14 @@ function CohortFilterPill({
           type="button"
         >
           {valueLabel || (
-            <span className="font-normal italic opacity-40">pick cohort</span>
+            <span className="font-normal italic opacity-40">
+              {isZh ? '选择分群' : 'pick cohort'}
+            </span>
           )}
         </button>
       </ComboboxAdvanced>
       <button
-        aria-label="Remove filter"
+        aria-label={isZh ? '移除筛选条件' : 'Remove filter'}
         className="cursor-pointer border-l px-2 transition-colors hover:bg-destructive hover:text-destructive-foreground"
         onClick={onRemove}
         type="button"
@@ -158,6 +173,8 @@ function FilterPill({
   onChangeValue,
 }: FilterPillProps) {
   const { projectId } = useAppParams();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const potentialValues = usePropertyValues({
     event: '*',
     property: filter.name,
@@ -193,7 +210,7 @@ function FilterPill({
         }
         type="button"
       >
-        {getPropertyLabel(filter.name)}
+        {getPropertyLabel(filter.name, locale)}
       </button>
 
       <FilterOperatorSelect
@@ -226,14 +243,16 @@ function FilterPill({
             {filter.value.length > 0 ? (
               formatFilterValues(filter)
             ) : (
-              <span className="font-normal italic opacity-40">pick value</span>
+              <span className="font-normal italic opacity-40">
+                {isZh ? '选择值' : 'pick value'}
+              </span>
             )}
           </button>
         </ComboboxAdvanced>
       )}
 
       <button
-        aria-label="Remove filter"
+        aria-label={isZh ? '移除筛选条件' : 'Remove filter'}
         className="cursor-pointer border-l px-2 transition-colors hover:bg-destructive hover:text-destructive-foreground"
         onClick={onRemove}
         type="button"

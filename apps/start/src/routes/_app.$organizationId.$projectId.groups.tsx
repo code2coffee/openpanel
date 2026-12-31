@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useDataTablePagination } from '@/components/ui/data-table/data-table-hooks';
 import { ToolbarSelect } from '@/components/ui/toolbar-select';
 import { useSearchQueryState } from '@/hooks/use-search-query-state';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { pushModal } from '@/modals';
 import { createProjectTitle } from '@/utils/title';
@@ -27,6 +28,8 @@ export const Route = createFileRoute('/_app/$organizationId/$projectId/groups')(
 
 function Component() {
   const { projectId } = Route.useParams();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const trpc = useTRPC();
   const { debouncedSearch } = useSearchQueryState();
   const [typeFilter, setTypeFilter] = useQueryState(
@@ -58,12 +61,16 @@ function Component() {
         actions={
           <Button onClick={() => pushModal('AddGroup')}>
             <PlusIcon className="mr-2 size-4" />
-            Add group
+            {isZh ? '添加群组' : 'Add group'}
           </Button>
         }
         className="mb-8"
-        description="Groups represent companies, teams, or other entities that events belong to."
-        title="Groups"
+        description={
+          isZh
+            ? '群组表示事件所属的公司、团队或其他实体。'
+            : 'Groups represent companies, teams, or other entities that events belong to.'
+        }
+        title={t('groups.title')}
       />
 
       <GroupsTable
@@ -73,12 +80,12 @@ function Component() {
           types.length > 0 ? (
             <ToolbarSelect
               icon={TagIcon}
-              label="Type"
+              label={t('common.type')}
               onChange={(value) =>
                 setTypeFilter(value === ALL_TYPES ? '' : value)
               }
               options={[
-                { value: ALL_TYPES, label: 'All types' },
+                { value: ALL_TYPES, label: isZh ? '全部类型' : 'All types' },
                 ...types.map((type) => ({ value: type, label: type })),
               ]}
               value={typeFilter || ALL_TYPES}

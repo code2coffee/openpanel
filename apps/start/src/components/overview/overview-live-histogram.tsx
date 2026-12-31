@@ -10,6 +10,7 @@ import { SerieIcon } from '../report-chart/common/serie-icon';
 import { Skeleton } from '../skeleton';
 import { MetricCardShell } from './overview-metric-card';
 import { useNumber } from '@/hooks/use-numer-formatter';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { cn } from '@/utils/cn';
 
@@ -34,6 +35,8 @@ export function OverviewLiveHistogram({
 }: OverviewLiveHistogramProps) {
   const trpc = useTRPC();
   const number = useNumber();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
 
   const { data: liveData, isLoading } = useQuery(
     trpc.overview.liveData.queryOptions({ projectId, shareId })
@@ -69,7 +72,11 @@ export function OverviewLiveHistogram({
   }));
   const totalSessions = liveData.totalSessions ?? 0;
   const displayCount = hover.point?.sessionCount ?? totalSessions;
-  const displayLabel = hover.point ? hover.point.time : 'Last 30 min';
+  const displayLabel = hover.point
+    ? hover.point.time
+    : isZh
+      ? '过去 30 分钟'
+      : 'Last 30 min';
   const referrers = liveData.referrers ?? [];
 
   return (
@@ -77,7 +84,7 @@ export function OverviewLiveHistogram({
       <div className="px-3 pt-2.5">
         <div className="flex items-start justify-between gap-2">
           <span className="truncate font-medium text-3xs text-muted-foreground uppercase tracking-wider">
-            Live · 30 min
+            {isZh ? '实时 · 30 分钟' : 'Live · 30 min'}
           </span>
           <span className="relative flex h-2 w-2 items-center justify-center">
             <span

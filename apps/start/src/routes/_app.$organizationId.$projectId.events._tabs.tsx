@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/page-header';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useRangePageContext } from '@/hooks/use-page-context-helpers';
 import { usePageTabs } from '@/hooks/use-page-tabs';
+import { useTranslation } from '@/i18n';
 import { createProjectTitle, PAGE_TITLES } from '@/utils/title';
 
 export const Route = createFileRoute(
@@ -22,12 +23,14 @@ export const Route = createFileRoute(
 
 function Component() {
   const router = useRouter();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   useRangePageContext('events');
 
   const { activeTab, tabs } = usePageTabs([
-    { id: 'events', label: 'Events' },
-    { id: 'conversions', label: 'Conversions' },
-    { id: 'stats', label: 'Stats' },
+    { id: 'events', label: t('events.tabEvents') },
+    { id: 'conversions', label: t('events.tabConversions') },
+    { id: 'stats', label: t('events.tabStats') },
   ]);
 
   const handleTabChange = (tabId: string) => {
@@ -40,8 +43,12 @@ function Component() {
   return (
     <div className="container p-8">
       <PageHeader
-        description="Paginate through your events, conversions and overall stats"
-        title="Events"
+        description={
+          isZh
+            ? '分页浏览事件明细、转化指标与整体统计'
+            : 'Paginate through your events, conversions and overall stats'
+        }
+        title={t('events.title')}
       />
 
       <Tabs

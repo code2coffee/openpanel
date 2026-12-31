@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { ComboboxEvents } from '@/components/ui/combobox-events';
 import { Widget, WidgetBody, WidgetHead } from '@/components/widget';
 import { useEventNames } from '@/hooks/use-event-names';
+import { useTranslation } from '@/i18n';
 import { handleError, useTRPC } from '@/integrations/trpc/react';
 import type { RouterOutputs } from '@/trpc/client';
 
@@ -59,6 +60,8 @@ function EventRuleItem({
   onChange,
   onRemove,
 }: EventRuleItemProps) {
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const eventNames = useEventNames({ projectId, anyEvents: true });
 
   const addFilter = (action: {
@@ -116,7 +119,7 @@ function EventRuleItem({
             className="w-full"
             items={eventNames}
             onChange={(name) => onChange({ ...rule, name })}
-            placeholder="Select event name..."
+            placeholder={isZh ? '选择事件名称...' : 'Select event name...'}
             searchable
             value={rule.name}
           />
@@ -148,7 +151,7 @@ function EventRuleItem({
               size="sm"
               variant="outline"
             >
-              Add property filter
+              {isZh ? '添加属性筛选' : 'Add property filter'}
             </Button>
           )}
         </PropertiesCombobox>
@@ -158,6 +161,8 @@ function EventRuleItem({
 }
 
 export default function EditProjectFilters({ project }: Props) {
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const form = useForm<IForm>({
     resolver: zodResolver(validator),
     defaultValues: {
@@ -187,7 +192,7 @@ export default function EditProjectFilters({ project }: Props) {
     trpc.project.update.mutationOptions({
       onError: handleError,
       onSuccess: () => {
-        toast.success('Project filters updated');
+        toast.success(isZh ? '项目筛选规则已更新' : 'Project filters updated');
         queryClient.invalidateQueries(
           trpc.project.getProjectWithClients.queryFilter({
             projectId: project.id,
@@ -222,7 +227,11 @@ export default function EditProjectFilters({ project }: Props) {
       .getValues('eventRules')
       .flatMap((rule) => rule.filters.filter(isUnfilledFilter))
       .map((filter) => filter.name);
-    toast.error(`Not saved. Filters without a value: ${unfilled.join(', ')}`);
+    toast.error(
+      isZh
+        ? `未保存。以下筛选条件未填写值：${unfilled.join(', ')}`
+        : `Not saved. Filters without a value: ${unfilled.join(', ')}`
+    );
   };
 
   const eventRules = form.watch('eventRules');
@@ -252,9 +261,11 @@ export default function EditProjectFilters({ project }: Props) {
   return (
     <Widget className="w-full max-w-screen-md">
       <WidgetHead className="space-y-2">
-        <span className="title">Exclude events</span>
+        <span className="title">{isZh ? '排除事件' : 'Exclude events'}</span>
         <p className="text-muted-foreground">
-          Exclude events from being tracked by adding filters.
+          {isZh
+            ? '通过添加筛选规则排除不想追踪的事件。'
+            : 'Exclude events from being tracked by adding filters.'}
         </p>
       </WidgetHead>
       <WidgetBody>
@@ -265,13 +276,13 @@ export default function EditProjectFilters({ project }: Props) {
             control={form.control}
             name="ips"
             render={({ field }) => (
-              <WithLabel label="IP addresses">
+              <WithLabel label={isZh ? 'IP 地址' : 'IP addresses'}>
                 <TagInput
                   {...field}
                   error={form.formState.errors.ips?.message}
                   id="IP addresses"
                   onChange={field.onChange}
-                  placeholder="Exclude IP addresses"
+                  placeholder={isZh ? '排除 IP 地址' : 'Exclude IP addresses'}
                   value={field.value}
                 />
               </WithLabel>
@@ -282,20 +293,20 @@ export default function EditProjectFilters({ project }: Props) {
             control={form.control}
             name="profileIds"
             render={({ field }) => (
-              <WithLabel label="Profile IDs">
+              <WithLabel label={isZh ? '用户画像 ID' : 'Profile IDs'}>
                 <TagInput
                   {...field}
                   error={form.formState.errors.profileIds?.message}
                   id="Profile IDs"
                   onChange={field.onChange}
-                  placeholder="Exclude Profile IDs"
+                  placeholder={isZh ? '排除用户画像 ID' : 'Exclude Profile IDs'}
                   value={field.value}
                 />
               </WithLabel>
             )}
           />
 
-          <WithLabel label="Event rules">
+          <WithLabel label={isZh ? '事件规则' : 'Event rules'}>
             <div className="space-y-3">
               {eventRules.map((rule, index) => (
                 <EventRuleItem
@@ -320,7 +331,7 @@ export default function EditProjectFilters({ project }: Props) {
                 type="button"
                 variant="outline"
               >
-                Add event rule
+                {isZh ? '添加事件规则' : 'Add event rule'}
               </Button>
             </div>
           </WithLabel>
@@ -332,7 +343,7 @@ export default function EditProjectFilters({ project }: Props) {
             onClick={form.handleSubmit(onSubmit, onInvalid)}
             type="button"
           >
-            Save
+            {t('common.save')}
           </Button>
         </div>
       </WidgetBody>

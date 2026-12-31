@@ -24,6 +24,7 @@ import { OverviewLiveHistogram } from './overview-live-histogram';
 import { OverviewMetricCard } from './overview-metric-card';
 import { useOverviewOptions } from '@/components/overview/useOverviewOptions';
 import { useEventQueryFilters } from '@/hooks/use-event-query-filters';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import type { RouterOutputs } from '@/trpc/client';
 import { cn } from '@/utils/cn';
@@ -42,43 +43,43 @@ const PREV_LINE_COLOR = 'oklch(from var(--foreground) l c h / 0.4)';
 
 const TITLES = [
   {
-    title: 'Unique Visitors',
+    titleKey: 'overview.uniqueVisitors',
     key: 'unique_visitors',
     unit: '',
     inverted: false,
   },
   {
-    title: 'Sessions',
+    titleKey: 'overview.sessions',
     key: 'total_sessions',
     unit: '',
     inverted: false,
   },
   {
-    title: 'Pageviews',
+    titleKey: 'overview.views',
     key: 'total_screen_views',
     unit: '',
     inverted: false,
   },
   {
-    title: 'Pages per session',
+    titleKey: 'overview.viewsPerVisit',
     key: 'views_per_session',
     unit: '',
     inverted: false,
   },
   {
-    title: 'Bounce Rate',
+    titleKey: 'overview.bounceRate',
     key: 'bounce_rate',
     unit: '%',
     inverted: true,
   },
   {
-    title: 'Session Duration',
+    titleKey: 'overview.sessionDuration',
     key: 'avg_session_duration',
     unit: 'min',
     inverted: false,
   },
   {
-    title: 'Revenue',
+    titleKey: 'overview.revenue',
     key: 'total_revenue',
     unit: 'currency',
     inverted: false,
@@ -93,6 +94,7 @@ export default function OverviewMetrics({
     useOverviewOptions();
   const [filters] = useEventQueryFilters();
   const trpc = useTRPC();
+  const { t, locale } = useTranslation();
 
   const activeMetric = TITLES[metric]!;
   const overviewQuery = useQuery(
@@ -131,7 +133,7 @@ export default function OverviewMetrics({
             isError={overviewQuery.isError}
             isLoading={overviewQuery.isLoading}
             key={title.key}
-            label={title.title}
+            label={t(title.titleKey)}
             metric={{
               current: overviewQuery.data?.metrics[title.key] ?? 0,
               previous: overviewQuery.data?.metrics[`prev_${title.key}`],
@@ -148,7 +150,7 @@ export default function OverviewMetrics({
       <div className="card p-4">
         <div className="-mt-1 flex items-center justify-between">
           <div className="font-medium text-3xs text-muted-foreground uppercase tracking-wider">
-            {activeMetric.title}
+            {t(activeMetric.titleKey)}
           </div>
           {import.meta.env.DEV && (
             <button
@@ -171,7 +173,9 @@ export default function OverviewMetrics({
           {overviewQuery.isLoading && <Skeleton className="h-full w-full" />}
           {overviewQuery.isError && (
             <div className="center-center h-full flex-col gap-3 text-center text-muted-foreground text-sm">
-              We could not load this data. Try again in a moment.
+              {locale === 'zh-CN'
+                ? '暂时无法加载该数据，请稍后重试。'
+                : 'We could not load this data. Try again in a moment.'}
               <Button
                 icon={RotateCwIcon}
                 loading={overviewQuery.isFetching}
@@ -179,7 +183,7 @@ export default function OverviewMetrics({
                 size="sm"
                 variant="outline"
               >
-                Try again
+                {t('common.retry')}
               </Button>
             </div>
           )}
@@ -252,6 +256,7 @@ function Chart({
 }) {
   const { range, startDate, endDate } = useOverviewOptions();
   const trpc = useTRPC();
+  const { t } = useTranslation();
   const isRevenueTab = activeMetric.key === 'total_revenue';
 
   const references = useQuery(
@@ -425,7 +430,7 @@ function Chart({
           const rows = [
             {
               color: primaryColor,
-              label: activeMetric.title,
+              label: t(activeMetric.titleKey),
               value: primaryVal,
               previous: primaryPrev,
               inverted: activeMetric.inverted,
@@ -440,7 +445,7 @@ function Chart({
             if (revenue > 0) {
               rows.push({
                 color: REVENUE_COLOR,
-                label: 'Revenue',
+                label: t('overview.revenue'),
                 value: revenue,
                 previous: prevRevenue > 0 ? prevRevenue : undefined,
                 inverted: false,

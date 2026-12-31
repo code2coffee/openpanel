@@ -31,6 +31,7 @@ import {
 import { useChatLaunch } from '@/components/chat/chat-launch';
 import { ProjectLink } from '@/components/links';
 import { useAppParams } from '@/hooks/use-app-params';
+import { useTranslation } from '@/i18n';
 import { cn } from '@/utils/cn';
 
 interface SidebarProjectMenuProps {
@@ -40,52 +41,99 @@ interface SidebarProjectMenuProps {
 export default function SidebarProjectMenu({
   dashboards,
 }: SidebarProjectMenuProps) {
+  const { t } = useTranslation();
+
   return (
     <>
       <SidebarReportLink />
       <SidebarChatButton />
-      <SidebarSectionLabel>Analytics</SidebarSectionLabel>
-      <SidebarLink href={'/'} icon={WallpaperIcon} label="Overview" />
+      <SidebarSectionLabel>{t('sidebar.analytics')}</SidebarSectionLabel>
+      <SidebarLink
+        href={'/'}
+        icon={WallpaperIcon}
+        label={t('sidebar.overview')}
+      />
       <SidebarLink
         href={'/dashboards'}
         icon={LayoutPanelTopIcon}
-        label="Dashboards"
+        label={t('sidebar.dashboards')}
       />
       <SidebarLink
         href={'/insights'}
         icon={TrendingUpDownIcon}
-        label="Insights"
+        label={t('sidebar.insights')}
       />
-      <SidebarLink exact={false} href={'/ai'} icon={BotIcon} label="AI" />
-      <SidebarLink href={'/pages'} icon={LayersIcon} label="Pages" />
-      <SidebarLink href={'/seo'} icon={SearchIcon} label="SEO" />
-      <SidebarLink href={'/realtime'} icon={Globe2Icon} label="Realtime" />
-      <SidebarLink href={'/events'} icon={GanttChartIcon} label="Events" />
-      <SidebarLink href={'/sessions'} icon={UsersIcon} label="Sessions" />
-      <SidebarLink href={'/profiles'} icon={UserCircleIcon} label="Profiles" />
-      <SidebarLink href={'/groups'} icon={Building2Icon} label="Groups" />
-      <SidebarLink href={'/cohorts'} icon={TargetIcon} label="Cohorts" />
-      <SidebarSectionLabel>Manage</SidebarSectionLabel>
+      <SidebarLink
+        exact={false}
+        href={'/ai'}
+        icon={BotIcon}
+        label={t('sidebar.ai')}
+      />
+      <SidebarLink
+        href={'/pages'}
+        icon={LayersIcon}
+        label={t('sidebar.pages')}
+      />
+      <SidebarLink href={'/seo'} icon={SearchIcon} label={t('sidebar.seo')} />
+      <SidebarLink
+        href={'/realtime'}
+        icon={Globe2Icon}
+        label={t('sidebar.realtime')}
+      />
+      <SidebarLink
+        href={'/events'}
+        icon={GanttChartIcon}
+        label={t('sidebar.events')}
+      />
+      <SidebarLink
+        href={'/sessions'}
+        icon={UsersIcon}
+        label={t('sidebar.sessions')}
+      />
+      <SidebarLink
+        href={'/profiles'}
+        icon={UserCircleIcon}
+        label={t('sidebar.profiles')}
+      />
+      <SidebarLink
+        href={'/groups'}
+        icon={Building2Icon}
+        label={t('sidebar.groups')}
+      />
+      <SidebarLink
+        href={'/cohorts'}
+        icon={TargetIcon}
+        label={t('sidebar.cohorts')}
+      />
+      <SidebarSectionLabel>{t('sidebar.manage')}</SidebarSectionLabel>
       <SidebarLink
         exact={false}
         href={'/settings'}
         icon={CogIcon}
-        label="Settings"
+        label={t('sidebar.settings')}
       />
-      <SidebarLink href={'/references'} icon={GridIcon} label="References" />
+      <SidebarLink
+        href={'/references'}
+        icon={GridIcon}
+        label={t('sidebar.references')}
+      />
       <SidebarLink
         exact={false}
         href={'/notifications'}
         icon={BellIcon}
-        label="Notifications"
+        label={t('sidebar.notifications')}
       />
       <SidebarLink
         exact={false}
         href={'/integrations'}
         icon={WorkflowIcon}
-        label="Integrations"
+        label={t('sidebar.integrations')}
       />
-      <SidebarLink href={'..'} icon={UndoDotIcon} label="Back to workspace" />
+      <SidebarLink
+        href={'..'}
+        icon={UndoDotIcon}
+        label={t('sidebar.backToWorkspace')}
+      />
     </>
   );
 }
@@ -107,6 +155,7 @@ function SidebarKbd({ children }: { children: React.ReactNode }) {
 function SidebarReportLink() {
   const navigate = useNavigate();
   const { organizationId, projectId } = useAppParams();
+  const { t } = useTranslation();
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -126,7 +175,7 @@ function SidebarReportLink() {
   return (
     <ProjectLink className={sidebarItemClassName} href="/reports">
       <SidebarIcon icon={ChartLineIcon} />
-      <div className="flex-1 truncate">Report</div>
+      <div className="flex-1 truncate">{t('sidebar.report')}</div>
       <SidebarKbd>⌘I</SidebarKbd>
     </ProjectLink>
   );
@@ -134,6 +183,7 @@ function SidebarReportLink() {
 
 function SidebarChatButton() {
   const launchChat = useChatLaunch();
+  const { t } = useTranslation();
   return (
     <button
       className={cn(sidebarItemClassName, 'w-full text-left')}
@@ -141,7 +191,7 @@ function SidebarChatButton() {
       type="button"
     >
       <SidebarIcon icon={SparklesIcon} />
-      <div className="flex-1 truncate">Chat</div>
+      <div className="flex-1 truncate">{t('sidebar.chat')}</div>
       <SidebarKbd>⌘J</SidebarKbd>
     </button>
   );

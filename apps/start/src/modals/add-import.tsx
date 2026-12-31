@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useAppParams } from '@/hooks/use-app-params';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { cn } from '@/lib/utils';
 
@@ -55,6 +56,8 @@ function UmamiImport({
   isPending,
   organizationId,
 }: UmamiImportProps) {
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const trpc = useTRPC();
   const { data: projects = [] } = useQuery(
     trpc.project.list.queryOptions({
@@ -86,8 +89,12 @@ function UmamiImport({
       <div className="space-y-4 py-4">
         <InputWithLabel
           error={form.formState.errors.fileUrl?.message}
-          info="Provide a publicly accessible URL to your exported CSV file."
-          label="File URL"
+          info={
+            isZh
+              ? '请提供可公开访问的导出 CSV 文件 URL。'
+              : 'Provide a publicly accessible URL to your exported CSV file.'
+          }
+          label={isZh ? '文件 URL' : 'File URL'}
           placeholder="https://example.com/export.csv"
           {...form.register('fileUrl')}
         />
@@ -105,10 +112,16 @@ function UmamiImport({
 
       <div className="flex justify-between">
         <Button onClick={() => popModal()} type="button" variant="outline">
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button disabled={isPending} type="submit">
-          {isPending ? 'Starting...' : 'Start Import'}
+          {isPending
+            ? isZh
+              ? '启动中...'
+              : 'Starting...'
+            : isZh
+              ? '开始导入'
+              : 'Start Import'}
         </Button>
       </div>
     </form>
@@ -126,6 +139,8 @@ function MixpanelImport({
   isPending,
   organizationId,
 }: MixpanelImportProps) {
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const trpc = useTRPC();
   const form = useForm<MixpanelFormData>({
     resolver: zodResolver(zMixpanelImportConfig),
@@ -174,7 +189,11 @@ function MixpanelImport({
         <InputWithLabel
           error={form.formState.errors.serviceSecret?.message}
           label="Service Secret"
-          placeholder="Your Mixpanel service secret"
+          placeholder={
+            isZh
+              ? '你的 Mixpanel Service Secret'
+              : 'Your Mixpanel service secret'
+          }
           type="password"
           {...form.register('serviceSecret')}
         />
@@ -182,7 +201,9 @@ function MixpanelImport({
         <InputWithLabel
           error={form.formState.errors.projectId?.message}
           label="Project ID"
-          placeholder="Your Mixpanel project ID"
+          placeholder={
+            isZh ? '你的 Mixpanel Project ID' : 'Your Mixpanel project ID'
+          }
           {...form.register('projectId')}
         />
 
@@ -190,9 +211,11 @@ function MixpanelImport({
           info={
             form.getValues('from') && form.getValues('to')
               ? undefined
-              : 'Select the date range for importing data'
+              : isZh
+                ? '选择要导入的数据日期范围'
+                : 'Select the date range for importing data'
           }
-          label="Date Range"
+          label={isZh ? '日期范围' : 'Date Range'}
         >
           <Button
             className={cn(
@@ -211,22 +234,30 @@ function MixpanelImport({
                 {format(new Date(form.getValues('to')), 'LLL dd, y')}
               </>
             ) : (
-              <span>Pick a date range</span>
+              <span>{isZh ? '选择日期范围' : 'Pick a date range'}</span>
             )}
           </Button>
         </WithLabel>
 
         <InputWithLabel
           error={form.formState.errors.mapScreenViewProperty?.message}
-          info="Leave empty if not applicable"
-          label="Screen View Property"
-          placeholder="Enter the name of the property that contains the screen name"
+          info={isZh ? '如不适用可留空' : 'Leave empty if not applicable'}
+          label={isZh ? '页面名称属性' : 'Screen View Property'}
+          placeholder={
+            isZh
+              ? '输入包含页面名称的属性名'
+              : 'Enter the name of the property that contains the screen name'
+          }
           {...form.register('mapScreenViewProperty')}
         />
 
         <WithLabel
-          info="Select the Mixpanel data center your project uses"
-          label="Data Residency"
+          info={
+            isZh
+              ? '选择项目所在的 Mixpanel 数据中心'
+              : 'Select the Mixpanel data center your project uses'
+          }
+          label={isZh ? '数据驻留区域' : 'Data Residency'}
         >
           <Select
             onValueChange={(value) =>
@@ -235,12 +266,14 @@ function MixpanelImport({
             value={form.watch('dataResidency') ?? 'us'}
           >
             <SelectTrigger className="w-full">
-              <SelectValue placeholder="US (default)" />
+              <SelectValue placeholder={isZh ? 'US（默认）' : 'US (default)'} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="us">US (default)</SelectItem>
+              <SelectItem value="us">
+                {isZh ? 'US（默认）' : 'US (default)'}
+              </SelectItem>
               <SelectItem value="eu">EU</SelectItem>
-              <SelectItem value="in">India</SelectItem>
+              <SelectItem value="in">{isZh ? '印度' : 'India'}</SelectItem>
             </SelectContent>
           </Select>
         </WithLabel>
@@ -248,10 +281,16 @@ function MixpanelImport({
 
       <div className="flex justify-between">
         <Button onClick={() => popModal()} type="button" variant="outline">
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button disabled={isPending} type="submit">
-          {isPending ? 'Starting...' : 'Start Import'}
+          {isPending
+            ? isZh
+              ? '启动中...'
+              : 'Starting...'
+            : isZh
+              ? '开始导入'
+              : 'Start Import'}
         </Button>
       </div>
     </form>
@@ -265,6 +304,8 @@ interface AmplitudeImportProps {
 }
 
 function AmplitudeImport({ onSubmit, isPending }: AmplitudeImportProps) {
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const form = useForm<AmplitudeFormData>({
     resolver: zodResolver(zAmplitudeImportConfig),
     defaultValues: {
@@ -303,16 +344,24 @@ function AmplitudeImport({ onSubmit, isPending }: AmplitudeImportProps) {
       <div className="space-y-4 py-4">
         <InputWithLabel
           error={form.formState.errors.apiKey?.message}
-          info="Settings → Projects → General in Amplitude."
+          info={
+            isZh
+              ? '位于 Amplitude 的 Settings → Projects → General。'
+              : 'Settings → Projects → General in Amplitude.'
+          }
           label="API Key"
-          placeholder="Your Amplitude API key"
+          placeholder={
+            isZh ? '你的 Amplitude API Key' : 'Your Amplitude API key'
+          }
           {...form.register('apiKey')}
         />
 
         <InputWithLabel
           error={form.formState.errors.secretKey?.message}
           label="Secret Key"
-          placeholder="Your Amplitude secret key"
+          placeholder={
+            isZh ? '你的 Amplitude Secret Key' : 'Your Amplitude secret key'
+          }
           type="password"
           {...form.register('secretKey')}
         />
@@ -321,9 +370,11 @@ function AmplitudeImport({ onSubmit, isPending }: AmplitudeImportProps) {
           info={
             form.getValues('from') && form.getValues('to')
               ? undefined
-              : 'Select the date range for importing data'
+              : isZh
+                ? '选择要导入的数据日期范围'
+                : 'Select the date range for importing data'
           }
-          label="Date Range"
+          label={isZh ? '日期范围' : 'Date Range'}
         >
           <Button
             className={cn(
@@ -342,22 +393,30 @@ function AmplitudeImport({ onSubmit, isPending }: AmplitudeImportProps) {
                 {format(new Date(form.getValues('to')), 'LLL dd, y')}
               </>
             ) : (
-              <span>Pick a date range</span>
+              <span>{isZh ? '选择日期范围' : 'Pick a date range'}</span>
             )}
           </Button>
         </WithLabel>
 
         <InputWithLabel
           error={form.formState.errors.mapScreenViewProperty?.message}
-          info="Leave empty if not applicable"
-          label="Screen View Property"
-          placeholder="Enter the name of the property that contains the screen name"
+          info={isZh ? '如不适用可留空' : 'Leave empty if not applicable'}
+          label={isZh ? '页面名称属性' : 'Screen View Property'}
+          placeholder={
+            isZh
+              ? '输入包含页面名称的属性名'
+              : 'Enter the name of the property that contains the screen name'
+          }
           {...form.register('mapScreenViewProperty')}
         />
 
         <WithLabel
-          info="Select the Amplitude data region your project uses"
-          label="Data Residency"
+          info={
+            isZh
+              ? '选择项目所在的 Amplitude 数据区域'
+              : 'Select the Amplitude data region your project uses'
+          }
+          label={isZh ? '数据驻留区域' : 'Data Residency'}
         >
           <Select
             onValueChange={(value) =>
@@ -366,10 +425,12 @@ function AmplitudeImport({ onSubmit, isPending }: AmplitudeImportProps) {
             value={form.watch('dataResidency') ?? 'us'}
           >
             <SelectTrigger className="w-full">
-              <SelectValue placeholder="US (default)" />
+              <SelectValue placeholder={isZh ? 'US（默认）' : 'US (default)'} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="us">US (default)</SelectItem>
+              <SelectItem value="us">
+                {isZh ? 'US（默认）' : 'US (default)'}
+              </SelectItem>
               <SelectItem value="eu">EU</SelectItem>
             </SelectContent>
           </Select>
@@ -378,10 +439,16 @@ function AmplitudeImport({ onSubmit, isPending }: AmplitudeImportProps) {
 
       <div className="flex justify-between">
         <Button onClick={() => popModal()} type="button" variant="outline">
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button disabled={isPending} type="submit">
-          {isPending ? 'Starting...' : 'Start Import'}
+          {isPending
+            ? isZh
+              ? '启动中...'
+              : 'Starting...'
+            : isZh
+              ? '开始导入'
+              : 'Start Import'}
         </Button>
       </div>
     </form>
@@ -390,20 +457,24 @@ function AmplitudeImport({ onSubmit, isPending }: AmplitudeImportProps) {
 
 export default function AddImport({ provider, name }: AddImportProps) {
   const { projectId, organizationId } = useAppParams();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
   const createImport = useMutation(
     trpc.import.create.mutationOptions({
       onSuccess() {
-        toast.success('Import started', {
-          description: 'Your data import has been queued for processing.',
+        toast.success(isZh ? '已开始导入' : 'Import started', {
+          description: isZh
+            ? '你的数据导入任务已加入处理队列。'
+            : 'Your data import has been queued for processing.',
         });
         popModal();
         queryClient.invalidateQueries(trpc.import.list.pathFilter());
       },
       onError: (error) => {
-        toast.error('Import failed', {
+        toast.error(isZh ? '导入失败' : 'Import failed', {
           description: error.message,
         });
       },
@@ -420,7 +491,7 @@ export default function AddImport({ provider, name }: AddImportProps) {
 
   return (
     <ModalContent>
-      <ModalHeader title={`Import from ${name}`} />
+      <ModalHeader title={isZh ? `从 ${name} 导入` : `Import from ${name}`} />
 
       {provider === 'umami' && (
         <UmamiImport

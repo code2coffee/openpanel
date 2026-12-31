@@ -1,5 +1,7 @@
-import type { IInterval } from '@openpanel/core/modules/report/report.constants';
-import { timeWindows } from '@openpanel/core/modules/report/report.constants';
+import type {
+  IInterval,
+  timeWindows,
+} from '@openpanel/core/modules/report/report.constants';
 import { type ReactNode, useState } from 'react';
 import { getPreviousMetric } from '../../utils/previous-metric';
 import { Bar } from '../charts/bar';
@@ -13,11 +15,11 @@ import { Skeleton } from '../skeleton';
 import { formatCost, formatLatency } from '@/components/ai/ai-format';
 import { useFormatDateInterval } from '@/hooks/use-format-date-interval';
 import { fancyMinutes, useNumber } from '@/hooks/use-numer-formatter';
+import { useTranslation } from '@/i18n';
 import { cn } from '@/utils/cn';
 import { formatDate as formatAbsoluteDate, timeAgo } from '@/utils/date';
 
 const PRIMARY_COLOR = 'var(--chart-0)';
-const METRIC_ERROR_LABEL = 'Could not load';
 // A tall card's bars get the report bars' rounding; the 40px sparkline's thin bars only a hint of it.
 const BAR_RADIUS = 4;
 const SPARKLINE_BAR_RADIUS = 1;
@@ -76,6 +78,7 @@ export function OverviewMetricCard({
   fill = false,
 }: MetricCardProps) {
   const formatDate = useFormatDateInterval({ interval, short: false });
+  const { locale, t } = useTranslation();
   const [hover, setHover] = useState<
     OPStatHoverState<{ date: string; current: number; previous?: number }>
   >({ index: null, point: null });
@@ -85,9 +88,13 @@ export function OverviewMetricCard({
   const displayPrev = hovered
     ? (hovered.previous ?? null)
     : (metric.previous ?? null);
+  const rangeLabel = range
+    ? t(`timeWindow.presets.${range}` as const)
+    : t('common.total');
   const displayLabel = hovered
     ? formatDate(new Date(hovered.date))
-    : (range ? timeWindows[range]?.label : 'Total') || 'Total';
+    : rangeLabel;
+  const metricErrorLabel = locale === 'zh-CN' ? '加载失败' : 'Could not load';
 
   const diff = getPreviousMetric(displayValue, displayPrev);
   const hasValue = !(isLoading || isError);
@@ -121,7 +128,7 @@ export function OverviewMetricCard({
           {hasValue && <MetricValue unit={unit} value={displayValue} />}
         </div>
         <div className="mt-0.5 truncate text-2xs text-muted-foreground leading-none">
-          {isError ? METRIC_ERROR_LABEL : displayLabel}
+          {isError ? metricErrorLabel : displayLabel}
         </div>
       </div>
 
@@ -201,11 +208,15 @@ const VALUE_CLASS =
 
 function MetricValue({ value, unit }: { value: number; unit?: MetricUnit }) {
   const number = useNumber();
+  const { locale, localeMeta, t } = useTranslation();
+  const na = t('common.na');
 
   if (unit === 'date') {
     return (
       <span className={VALUE_CLASS}>
-        {value ? formatAbsoluteDate(new Date(value)) : 'N/A'}
+        {value
+          ? formatAbsoluteDate(new Date(value), localeMeta.intlLocale)
+          : na}
       </span>
     );
   }
@@ -213,13 +224,15 @@ function MetricValue({ value, unit }: { value: number; unit?: MetricUnit }) {
   if (unit === 'timeAgo') {
     return (
       <span className={VALUE_CLASS}>
-        {value ? timeAgo(new Date(value)) : 'N/A'}
+        {value
+          ? timeAgo(new Date(value), undefined, localeMeta.intlLocale)
+          : na}
       </span>
     );
   }
 
   if (unit === 'min') {
-    return <span className={VALUE_CLASS}>{fancyMinutes(value)}</span>;
+    return <span className={VALUE_CLASS}>{fancyMinutes(value, locale)}</span>;
   }
 
   if (unit === 'usd') {

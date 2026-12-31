@@ -2,6 +2,7 @@ import {
   createRootRouteWithContext,
   HeadContent,
   Scripts,
+  useMatches,
   useRouteContext,
 } from '@tanstack/react-router';
 import { useEffect } from 'react';
@@ -23,6 +24,15 @@ import { Providers } from '@/components/providers';
 import { ThemeScriptOnce } from '@/components/theme-provider';
 import { LinkButton } from '@/components/ui/button';
 import { getCookiesFn } from '@/hooks/use-cookie-store';
+import {
+  getUserLocalePreference,
+  LanguageScriptOnce,
+  LOCALE_CONFIG,
+  LOCALE_COOKIE_KEY,
+  LOCALE_MAP_COOKIE_KEY,
+  resolveEffectiveLocale,
+  translate,
+} from '@/i18n';
 import type { RouterOutputs } from '@/trpc/client';
 import { op } from '@/utils/op';
 
@@ -67,6 +77,13 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   }),
   shellComponent: RootDocument,
   errorComponent: ({ error }) => {
+    const context = useRouteContext({ strict: false });
+    const preference = getUserLocalePreference({
+      userId: context.session?.userId ?? null,
+      localeMapRaw: context.cookies?.[LOCALE_MAP_COOKIE_KEY],
+      legacyPreference: context.cookies?.[LOCALE_COOKIE_KEY],
+    });
+    const locale = resolveEffectiveLocale({ preference });
     // Authorization failures (403) surface as a friendly "no access" page
     // instead of a scary error. 401s never reach here — handleUnauthorized
     // hard-redirects them to /login.
@@ -75,19 +92,23 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
         <EmptyState
           description={error.message}
           icon={LockIcon}
-          title="No access"
+          title={translate(locale, 'errors.noAccess')}
           variant="page"
         >
-          <LinkButton href="/">Go back to home</LinkButton>
+          <LinkButton href="/">
+            {translate(locale, 'errors.goBackHome')}
+          </LinkButton>
         </EmptyState>
       );
     }
     return (
       <FullPageErrorState
         description={error.message}
-        title={'Something went wrong'}
+        title={translate(locale, 'errors.somethingWentWrong')}
       >
-        <LinkButton href="/">Go back to home</LinkButton>
+        <LinkButton href="/">
+          {translate(locale, 'errors.goBackHome')}
+        </LinkButton>
       </FullPageErrorState>
     );
   },
@@ -114,16 +135,67 @@ function OpIdentify() {
   return null;
 }
 
+function getMatchedLocaleDefaults(matches: ReturnType<typeof useMatches>): {
+  projectDefaultLocale: string | null;
+  workspaceDefaultLocale: string | null;
+} {
+  let projectDefaultLocale: string | null = null;
+  let workspaceDefaultLocale: string | null = null;
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const loaderData = matches[i]?.loaderData;
+    if (!loaderData || typeof loaderData !== 'object') {
+      continue;
+    }
+    if (projectDefaultLocale === null && 'projectDefaultLocale' in loaderData) {
+      const candidate = (loaderData as { projectDefaultLocale?: unknown })
+        .projectDefaultLocale;
+      projectDefaultLocale = typeof candidate === 'string' ? candidate : null;
+    }
+    if (workspaceDefaultLocale === null && 'defaultLocale' in loaderData) {
+      const candidate = (loaderData as { defaultLocale?: unknown })
+        .defaultLocale;
+      workspaceDefaultLocale = typeof candidate === 'string' ? candidate : null;
+    }
+  }
+  return { projectDefaultLocale, workspaceDefaultLocale };
+}
+
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const context = useRouteContext({ strict: false });
+  const matches = useMatches();
+  const userId = context.session?.userId ?? null;
+  const { projectDefaultLocale, workspaceDefaultLocale } =
+    getMatchedLocaleDefaults(matches);
+  const preference = getUserLocalePreference({
+    userId,
+    localeMapRaw: context.cookies?.[LOCALE_MAP_COOKIE_KEY],
+    legacyPreference: context.cookies?.[LOCALE_COOKIE_KEY],
+  });
+  const locale = resolveEffectiveLocale({
+    preference,
+    projectDefaultLocale,
+    workspaceDefaultLocale,
+  });
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      data-i18n-signed-in={userId ? 'true' : undefined}
+      lang={LOCALE_CONFIG[locale].htmlLang}
+      suppressHydrationWarning
+    >
       <head>
         <HeadContent />
       </head>
       <body className="grainy min-h-screen bg-def-100 font-sans text-sm antialiased">
         <OpIdentify />
-        <Providers>{children}</Providers>
+        <Providers
+          initialProjectDefaultLocale={projectDefaultLocale}
+          initialWorkspaceDefaultLocale={workspaceDefaultLocale}
+          userId={userId}
+        >
+          {children}
+        </Providers>
         <ThemeScriptOnce />
+        <LanguageScriptOnce />
         <Scripts />
         <FeedbackWidgetScripts />
         <div className="hidden">

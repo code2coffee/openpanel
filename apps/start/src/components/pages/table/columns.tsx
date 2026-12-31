@@ -5,6 +5,7 @@ import { PageSparkline } from '@/components/pages/page-sparkline';
 import { createHeaderColumn } from '@/components/ui/data-table/data-table-helpers';
 import { useAppContext } from '@/hooks/use-app-context';
 import { fancyMinutes, useNumber } from '@/hooks/use-numer-formatter';
+import { useTranslation } from '@/i18n';
 import type { RouterOutputs } from '@/trpc/client';
 
 // `avg_duration` arrives in MINUTES — the MCP `get_page_performance` tool
@@ -26,6 +27,8 @@ export function useColumns({
   previousMap?: Map<string, number>;
 }): ColumnDef<PageRow>[] {
   const number = useNumber();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const { apiUrl } = useAppContext();
 
   return useMemo<ColumnDef<PageRow>[]>(() => {
@@ -33,7 +36,7 @@ export function useColumns({
       {
         id: 'page',
         accessorFn: (row) => `${row.origin}${row.path} ${row.title ?? ''}`,
-        header: createHeaderColumn('Page'),
+        header: createHeaderColumn(isZh ? '页面' : 'Page'),
         enableSorting: false,
         size: 400,
         meta: { bold: true },
@@ -83,7 +86,7 @@ export function useColumns({
       },
       {
         id: 'trend',
-        header: 'Trend',
+        header: isZh ? '趋势' : 'Trend',
         enableSorting: false,
         size: 96,
         cell: ({ row }) => (
@@ -96,7 +99,7 @@ export function useColumns({
       },
       {
         accessorKey: 'pageviews',
-        header: createHeaderColumn('Views'),
+        header: createHeaderColumn(isZh ? '浏览量' : 'Views'),
         size: 80,
         cell: ({ row }) => (
           <span className="text-sm tabular-nums tabular-nums">
@@ -106,7 +109,7 @@ export function useColumns({
       },
       {
         accessorKey: 'sessions',
-        header: createHeaderColumn('Sessions'),
+        header: createHeaderColumn(isZh ? '会话' : 'Sessions'),
         size: 90,
         cell: ({ row }) => {
           const prev = previousMap?.get(
@@ -129,7 +132,9 @@ export function useColumns({
             return (
               <div className="flex items-center gap-2">
                 {count}
-                <span className="text-muted-foreground">new</span>
+                <span className="text-muted-foreground">
+                  {isZh ? '新增' : 'new'}
+                </span>
               </div>
             );
           }
@@ -152,7 +157,7 @@ export function useColumns({
       },
       {
         accessorKey: 'bounce_rate',
-        header: createHeaderColumn('Bounce'),
+        header: createHeaderColumn(isZh ? '跳出率' : 'Bounce'),
         size: 80,
         cell: ({ row }) => (
           <span className="text-sm tabular-nums tabular-nums">
@@ -162,11 +167,14 @@ export function useColumns({
       },
       {
         accessorKey: 'avg_duration',
-        header: createHeaderColumn('Duration'),
+        header: createHeaderColumn(isZh ? '平均停留' : 'Duration'),
         size: 90,
         cell: ({ row }) => (
           <span className="whitespace-nowrap text-sm tabular-nums tabular-nums">
-            {fancyMinutes(row.original.avg_duration * SECONDS_PER_MINUTE)}
+            {fancyMinutes(
+              row.original.avg_duration * SECONDS_PER_MINUTE,
+              locale
+            )}
           </span>
         ),
       },
@@ -177,7 +185,7 @@ export function useColumns({
         {
           id: 'gsc_impressions',
           accessorFn: (row) => row.gsc?.impressions ?? 0,
-          header: createHeaderColumn('Impr.'),
+          header: createHeaderColumn(isZh ? '展示' : 'Impr.'),
           enableSorting: false,
           size: 80,
           cell: ({ row }) =>
@@ -207,7 +215,7 @@ export function useColumns({
         {
           id: 'gsc_clicks',
           accessorFn: (row) => row.gsc?.clicks ?? 0,
-          header: createHeaderColumn('Clicks'),
+          header: createHeaderColumn(isZh ? '点击' : 'Clicks'),
           enableSorting: false,
           size: 80,
           cell: ({ row }) =>
@@ -223,5 +231,5 @@ export function useColumns({
     }
 
     return cols;
-  }, [isGscConnected, number, apiUrl, projectId, previousMap]);
+  }, [isGscConnected, isZh, locale, number, apiUrl, projectId, previousMap]);
 }

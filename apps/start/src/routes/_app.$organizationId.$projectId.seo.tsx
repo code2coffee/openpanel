@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAppParams } from '@/hooks/use-app-params';
 import { useRangePageContext } from '@/hooks/use-page-context-helpers';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { pushModal } from '@/modals';
 import { createProjectTitle } from '@/utils/title';
@@ -39,6 +40,8 @@ const CHART_HEIGHT = 200;
 
 function SeoPage() {
   const { projectId, organizationId } = useAppParams();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   useRangePageContext('seo');
   const trpc = useTRPC();
   const navigate = useNavigate();
@@ -144,7 +147,14 @@ function SeoPage() {
   if (connectionQuery.isLoading) {
     return (
       <PageContainer>
-        <PageHeader description="Google Search Console data" title="SEO" />
+        <PageHeader
+          description={
+            isZh
+              ? 'Google Search Console 搜索表现数据'
+              : 'Google Search Console data'
+          }
+          title={t('seo.title')}
+        />
         <div className="mt-8 space-y-4">
           <Skeleton className="h-64 w-full" />
           <Skeleton className="h-96 w-full" />
@@ -158,13 +168,21 @@ function SeoPage() {
       <PageContainer>
         <PageHeader
           className="mb-8"
-          description="Google Search Console data"
-          title="SEO"
+          description={
+            isZh
+              ? 'Google Search Console 搜索表现数据'
+              : 'Google Search Console data'
+          }
+          title={t('seo.title')}
         />
         <EmptyState
-          description="See which queries and pages bring you search traffic, with clicks, impressions and positions next to the rest of your analytics."
+          description={
+            isZh
+              ? '查看带来搜索流量的关键词和页面，并将点击、展示与排名与其他分析指标并列呈现。'
+              : 'See which queries and pages bring you search traffic, with clicks, impressions and positions next to the rest of your analytics.'
+          }
           icon={SearchIcon}
-          title="Connect Google Search Console"
+          title={t('seo.connectGsc')}
         >
           <Button
             onClick={() =>
@@ -174,7 +192,7 @@ function SeoPage() {
               })
             }
           >
-            Connect Google Search Console
+            {t('seo.connectGsc')}
           </Button>
         </EmptyState>
       </PageContainer>
@@ -209,8 +227,12 @@ function SeoPage() {
             <OverviewInterval />
           </>
         }
-        description={`Search performance for ${connection.siteUrl}`}
-        title="SEO"
+        description={
+          isZh
+            ? `${connection.siteUrl} 的搜索表现`
+            : `Search performance for ${connection.siteUrl}`
+        }
+        title={t('seo.title')}
       />
 
       <div className="mt-8 space-y-8">

@@ -24,6 +24,7 @@ import {
 } from '@/hooks/use-event-query-filters';
 import { fancyMinutes } from '@/hooks/use-numer-formatter';
 import { useResizableDrawer } from '@/hooks/use-resizable-drawer';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { cn } from '@/utils/cn';
 import { getProfileName } from '@/utils/getters';
@@ -166,6 +167,8 @@ function EventDetailsContent({
 }: ContentProps) {
   const [, setEvents] = useEventQueryNamesFilter();
   const [, setFilter] = useEventQueryFilters();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const [tab, setTab] = useState<Tab>(TABS.pretty);
   const trpc = useTRPC();
   const query = useSuspenseQuery(
@@ -323,19 +326,39 @@ function EventDetailsContent({
             </div>
             {!!session && (
               <div className="text-muted-foreground">
-                This session has{' '}
-                <span className="font-medium text-foreground">
-                  {session.screenViewCount} screen views
-                </span>{' '}
-                and{' '}
-                <span className="font-medium text-foreground">
-                  {session.eventCount} events
-                </span>
-                . Visit duration is{' '}
-                <span className="font-medium text-foreground">
-                  {fancyMinutes(session.duration / 1000)}
-                </span>
-                .
+                {isZh ? (
+                  <>
+                    本次会话包含{' '}
+                    <span className="font-medium text-foreground">
+                      {session.screenViewCount} 次浏览
+                    </span>{' '}
+                    和{' '}
+                    <span className="font-medium text-foreground">
+                      {session.eventCount} 个事件
+                    </span>
+                    ，访问时长为{' '}
+                    <span className="font-medium text-foreground">
+                      {fancyMinutes(session.duration / 1000, locale)}
+                    </span>
+                    。
+                  </>
+                ) : (
+                  <>
+                    This session has{' '}
+                    <span className="font-medium text-foreground">
+                      {session.screenViewCount} screen views
+                    </span>{' '}
+                    and{' '}
+                    <span className="font-medium text-foreground">
+                      {session.eventCount} events
+                    </span>
+                    . Visit duration is{' '}
+                    <span className="font-medium text-foreground">
+                      {fancyMinutes(session.duration / 1000, locale)}
+                    </span>
+                    .
+                  </>
+                )}
               </div>
             )}
           </ProjectLink>

@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAppParams } from '@/hooks/use-app-params';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { pushModal } from '@/modals';
 
@@ -19,6 +20,8 @@ interface OverviewShareProps {
 
 export function OverviewShare({ projectId }: OverviewShareProps) {
   const { organizationId } = useAppParams();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const trpc = useTRPC();
   const query = useQuery(
     trpc.share.overviewSettings.queryOptions(
@@ -47,7 +50,13 @@ export function OverviewShare({ projectId }: OverviewShareProps) {
           loading={query.isLoading}
           responsive
         >
-          {data?.public ? 'Public' : 'Private'}
+          {data?.public
+            ? isZh
+              ? '公开'
+              : 'Public'
+            : isZh
+              ? '私有'
+              : 'Private'}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -55,7 +64,7 @@ export function OverviewShare({ projectId }: OverviewShareProps) {
           {(!data || data.public === false) && (
             <DropdownMenuItem onClick={() => pushModal('ShareOverviewModal')}>
               <Globe2Icon className="mr-2" size={16} />
-              Make public
+              {isZh ? '设为公开' : 'Make public'}
             </DropdownMenuItem>
           )}
           {data?.public && (
@@ -65,7 +74,7 @@ export function OverviewShare({ projectId }: OverviewShareProps) {
                 to={'/share/overview/$shareId'}
               >
                 <EyeIcon className="mr-2" size={16} />
-                View
+                {isZh ? '查看' : 'View'}
               </Link>
             </DropdownMenuItem>
           )}
@@ -81,7 +90,7 @@ export function OverviewShare({ projectId }: OverviewShareProps) {
               }}
             >
               <LockIcon className="mr-2" size={16} />
-              Make private
+              {isZh ? '设为私有' : 'Make private'}
             </DropdownMenuItem>
           )}
         </DropdownMenuGroup>

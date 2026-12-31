@@ -5,6 +5,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import BillingPrompt from '@/components/organization/billing-prompt';
 import { useProjectDocumentTitle } from '@/hooks/use-project-document-title';
+import { ProjectLocaleSync } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { createProjectTitle, PAGE_TITLES } from '@/utils/title';
 
@@ -44,6 +45,9 @@ export const Route = createFileRoute('/_app/$organizationId/$projectId')({
         },
       });
     }
+    return {
+      projectDefaultLocale: project?.defaultLocale ?? null,
+    };
   },
 });
 
@@ -83,5 +87,10 @@ function ProjectDashboard() {
     );
   }
 
-  return <Outlet />;
+  return (
+    <>
+      <ProjectLocaleSync defaultLocale={project?.defaultLocale} />
+      <Outlet />
+    </>
+  );
 }

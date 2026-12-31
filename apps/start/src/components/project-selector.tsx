@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAppParams } from '@/hooks/use-app-params';
 import { useOrganizationAccess } from '@/hooks/use-organization-access';
+import { useTranslation } from '@/i18n';
 import { pushModal } from '@/modals';
 
 interface ProjectSelectorProps {
@@ -36,6 +37,7 @@ export default function ProjectSelector({
   const router = useRouter();
   const { organizationId, projectId } = useAppParams();
   const { isAdmin } = useOrganizationAccess(organizationId);
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
   const changeProject = (newProjectId: string) => {
@@ -84,13 +86,13 @@ export default function ProjectSelector({
               ? projects.find((p) => p.id === projectId)?.name
               : organizationId
                 ? organizations?.find((o) => o.id === organizationId)?.name
-                : 'Select project'}
+                : t('projectSelector.selectProject')}
           </span>
           <ChevronsUpDownIcon className="ml-auto h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="w-[200px]">
-        <DropdownMenuLabel>Projects</DropdownMenuLabel>
+        <DropdownMenuLabel>{t('projectSelector.projects')}</DropdownMenuLabel>
         <DropdownMenuGroup>
           {projects.slice(0, 10).map((project) => (
             <DropdownMenuItem
@@ -113,7 +115,7 @@ export default function ProjectSelector({
                 }}
                 to={'/$organizationId'}
               >
-                All projects
+                {t('projectSelector.allProjects')}
               </Link>
             </DropdownMenuItem>
           )}
@@ -124,7 +126,7 @@ export default function ProjectSelector({
                 pushModal('AddProject');
               }}
             >
-              Create new project
+              {t('projectSelector.createNewProject')}
               <DropdownMenuShortcut>
                 <PlusIcon size={16} />
               </DropdownMenuShortcut>
@@ -134,7 +136,9 @@ export default function ProjectSelector({
         {!!organizations && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>Organizations</DropdownMenuLabel>
+            <DropdownMenuLabel>
+              {t('projectSelector.organizations')}
+            </DropdownMenuLabel>
             <DropdownMenuGroup>
               {organizations.map((organization) => (
                 <DropdownMenuItem
@@ -152,7 +156,7 @@ export default function ProjectSelector({
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <Link to={'/onboarding/project'}>
-                  New organization
+                  {t('projectSelector.newOrganization')}
                   <DropdownMenuShortcut>
                     <PlusIcon size={16} />
                   </DropdownMenuShortcut>

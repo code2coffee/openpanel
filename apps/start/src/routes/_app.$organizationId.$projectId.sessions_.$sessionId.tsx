@@ -39,6 +39,7 @@ import {
 } from '@/components/widget';
 import { fancyMinutes } from '@/hooks/use-numer-formatter';
 import { useEntityPageContext } from '@/hooks/use-page-context-helpers';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { clipboard } from '@/utils/clipboard';
 import { formatDateTime } from '@/utils/date';
@@ -89,14 +90,15 @@ function HeaderFact({
 }
 
 function SessionFacts({ session }: { session: IServiceSession }) {
+  const { locale, localeMeta } = useTranslation();
   const location = [session.city, session.country].filter(Boolean).join(', ');
   return (
     <div className="row mb-6 flex-wrap gap-x-5 gap-y-2">
       <HeaderFact icon={<CalendarIcon className="size-4" />}>
-        {formatDateTime(session.createdAt)}
+        {formatDateTime(session.createdAt, localeMeta.intlLocale)}
       </HeaderFact>
       <HeaderFact icon={<ClockIcon className="size-4" />}>
-        {fancyMinutes(session.duration / MS_PER_SECOND)}
+        {fancyMinutes(session.duration / MS_PER_SECOND, locale)}
       </HeaderFact>
       {location && (
         <HeaderFact icon={<SerieIcon name={session.country || session.city} />}>

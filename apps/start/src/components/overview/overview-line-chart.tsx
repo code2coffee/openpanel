@@ -16,6 +16,7 @@ import {
   MARKERS_MAX_POINTS,
   POINT_MARKER,
 } from '@/components/report-chart/common/time-series';
+import { useTranslation } from '@/i18n';
 import type { RouterOutputs } from '@/trpc/client';
 import { cn } from '@/utils/cn';
 import { getChartColor } from '@/utils/theme';
@@ -87,6 +88,7 @@ export function OverviewLineChart({
   searchQuery,
   className,
 }: OverviewLineChartProps) {
+  const { t } = useTranslation();
   const visibleSeries: SeriesMeta[] = useMemo(() => {
     const filtered = searchQuery
       ? data.items.filter((item) => {
@@ -118,7 +120,7 @@ export function OverviewLineChart({
         className={cn('flex h-[358px] items-center justify-center', className)}
       >
         <div className="text-muted-foreground text-sm">
-          {searchQuery ? 'No results found' : 'No data available'}
+          {searchQuery ? t('common.noResults') : t('common.noData')}
         </div>
       </div>
     );
@@ -327,11 +329,12 @@ export function OverviewLineChartLoading({
 }
 
 export function OverviewLineChartEmpty({ className }: { className?: string }) {
+  const { t } = useTranslation();
   return (
     <div
       className={cn('flex h-[358px] items-center justify-center', className)}
     >
-      <div className="text-muted-foreground text-sm">No data available</div>
+      <div className="text-muted-foreground text-sm">{t('common.noData')}</div>
     </div>
   );
 }

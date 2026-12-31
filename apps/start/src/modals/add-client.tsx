@@ -18,6 +18,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
 import { DialogFooter } from '@/components/ui/dialog';
 import { useAppParams } from '@/hooks/use-app-params';
+import { useTranslation } from '@/i18n';
 import { handleError, useTRPC } from '@/integrations/trpc/react';
 import { cn } from '@/utils/cn';
 
@@ -50,6 +51,22 @@ export interface AddClientProps {
 export default function AddClient({ name, type }: AddClientProps = {}) {
   const clientTypeId = useId();
   const { organizationId, projectId } = useAppParams();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
+  const clientTypeItems: { value: ClientType; label: string }[] = isZh
+    ? [
+        { value: 'write', label: 'Write（用于事件上报）' },
+        { value: 'read', label: 'Read（访问导出 API）' },
+        { value: 'root', label: 'Root（访问导出 API）' },
+      ]
+    : CLIENT_TYPE_ITEMS;
+  const clientTypeHints: Record<ClientType, string> = isZh
+    ? {
+        write: '默认客户端类型，用于上报事件数据',
+        read: '可通过导出 API 读取当前项目的数据',
+        root: '可通过导出 API 读取任意项目的数据',
+      }
+    : CLIENT_TYPE_HINTS;
   const form = useForm<IForm>({
     resolver: zodResolver(validation),
     defaultValues: {
@@ -62,7 +79,7 @@ export default function AddClient({ name, type }: AddClientProps = {}) {
   const mutation = useMutation(
     trpc.client.create.mutationOptions({
       onSuccess() {
-        toast.success('Client created successfully');
+        toast.success(isZh ? '客户端创建成功' : 'Client created successfully');
         queryClient.invalidateQueries(
           trpc.project.getProjectWithClients.pathFilter()
         );
@@ -87,7 +104,10 @@ export default function AddClient({ name, type }: AddClientProps = {}) {
     <ModalContent>
       {mutation.isSuccess ? (
         <>
-          <ModalHeader text={'Your client is created'} title="Success" />
+          <ModalHeader
+            text={isZh ? '客户端已创建' : 'Your client is created'}
+            title={isZh ? '操作成功' : 'Success'}
+          />
           <CreateClientSuccess {...mutation.data} />
           <div className="mt-4 flex gap-4">
             <a
@@ -96,24 +116,24 @@ export default function AddClient({ name, type }: AddClientProps = {}) {
               rel="noreferrer"
               target="_blank"
             >
-              Read docs
+              {isZh ? '阅读文档' : 'Read docs'}
             </a>
             <Button className="flex-1" onClick={() => popModal()}>
-              Close
+              {t('common.close')}
             </Button>
           </div>
         </>
       ) : (
         <>
-          <ModalHeader title="Create a client" />
+          <ModalHeader title={isZh ? '创建客户端' : 'Create a client'} />
           <form
             className="flex flex-col gap-4"
             onSubmit={form.handleSubmit(onSubmit)}
           >
             <InputWithLabel
               error={form.formState.errors.name?.message}
-              label="Client name"
-              placeholder="Eg. My App Client"
+              label={isZh ? '客户端名称' : 'Client name'}
+              placeholder={isZh ? '例如：我的应用客户端' : 'Eg. My App Client'}
               {...form.register('name')}
             />
 
@@ -122,18 +142,20 @@ export default function AddClient({ name, type }: AddClientProps = {}) {
               name="type"
               render={({ field }) => (
                 <WithLabel
-                  hint={CLIENT_TYPE_HINTS[field.value]}
+                  hint={clientTypeHints[field.value]}
                   id={clientTypeId}
-                  label="Type of client"
+                  label={isZh ? '客户端类型' : 'Type of client'}
                 >
                   <Combobox
                     {...field}
                     aria-describedby={fieldMessageId(clientTypeId)}
                     className="w-full"
                     id={clientTypeId}
-                    items={CLIENT_TYPE_ITEMS}
+                    items={clientTypeItems}
                     onChange={field.onChange}
-                    placeholder="Select a client type"
+                    placeholder={
+                      isZh ? '选择客户端类型' : 'Select a client type'
+                    }
                   />
                 </WithLabel>
               )}
@@ -144,14 +166,14 @@ export default function AddClient({ name, type }: AddClientProps = {}) {
                 type="button"
                 variant={'secondary'}
               >
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 icon={SaveIcon}
                 loading={mutation.isPending}
                 type="submit"
               >
-                Create
+                {t('common.create')}
               </Button>
             </DialogFooter>
           </form>

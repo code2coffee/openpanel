@@ -16,6 +16,7 @@ import FullPageLoadingState from '@/components/full-page-loading-state';
 import { PageContainer } from '@/components/page-container';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
+import { useTranslation } from '@/i18n';
 import { handleErrorToastOptions, useTRPC } from '@/integrations/trpc/react';
 import { pushModal, showConfirm } from '@/modals';
 import { createProjectTitle } from '@/utils/title';
@@ -45,6 +46,8 @@ export const Route = createFileRoute(
 
 function Component() {
   const { projectId } = Route.useParams();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const query = useQuery(
@@ -94,22 +97,30 @@ function Component() {
       <PageHeader
         actions={
           <Button icon={PlusIcon} onClick={() => pushModal('AddDashboard')}>
-            <span className="max-sm:hidden">Create dashboard</span>
-            <span className="sm:hidden">Dashboard</span>
+            <span className="max-sm:hidden">
+              {isZh ? '创建仪表盘' : 'Create dashboard'}
+            </span>
+            <span className="sm:hidden">{isZh ? '仪表盘' : 'Dashboard'}</span>
           </Button>
         }
         className="mb-8"
-        description="Access all your dashboards here"
-        title="Dashboards"
+        description={
+          isZh ? '在此查看所有仪表盘' : 'Access all your dashboards here'
+        }
+        title={t('sidebar.dashboards')}
       />
       {dashboards.length === 0 ? (
         <EmptyState
-          description="Put the reports you check most often on one page, then share it with your team or embed it."
+          description={
+            isZh
+              ? '将最常查看的报表集中在一个页面上，方便分享给团队或嵌入使用。'
+              : 'Put the reports you check most often on one page, then share it with your team or embed it.'
+          }
           icon={LayoutPanelTopIcon}
-          title="No dashboards yet"
+          title={isZh ? '暂无仪表盘' : 'No dashboards yet'}
         >
           <Button icon={PlusIcon} onClick={() => pushModal('AddDashboard')}>
-            Create dashboard
+            {isZh ? '创建仪表盘' : 'Create dashboard'}
           </Button>
         </EmptyState>
       ) : (
@@ -126,7 +137,12 @@ function Component() {
                   <div className="truncate font-medium">{item.name}</div>
                   <div className="truncate text-muted-foreground text-sm">
                     {item.reports.length}{' '}
-                    {item.reports.length === 1 ? 'report' : 'reports'} · Updated{' '}
+                    {isZh
+                      ? '个报表'
+                      : item.reports.length === 1
+                        ? 'report'
+                        : 'reports'}{' '}
+                    · {isZh ? '更新于 ' : 'Updated '}
                     {format(item.updatedAt, 'MMM d, HH:mm')}
                   </div>
                 </div>
@@ -141,7 +157,7 @@ function Component() {
                     type="button"
                   >
                     <Pencil size={16} />
-                    Edit
+                    {t('common.edit')}
                   </button>
                 </CardActionsItem>
                 <CardActionsItem asChild className="w-full">
@@ -151,22 +167,24 @@ function Component() {
                     type="button"
                   >
                     <Copy size={16} />
-                    Duplicate
+                    {isZh ? '复制' : 'Duplicate'}
                   </button>
                 </CardActionsItem>
                 <CardActionsItem asChild className="w-full text-destructive">
                   <button
                     onClick={() => {
                       showConfirm({
-                        title: 'Delete dashboard',
-                        text: 'Are you sure you want to delete this dashboard? All your reports will be deleted!',
+                        title: isZh ? '删除仪表盘' : 'Delete dashboard',
+                        text: isZh
+                          ? '确定要删除此仪表盘吗？其中的所有报表也将被删除！'
+                          : 'Are you sure you want to delete this dashboard? All your reports will be deleted!',
                         onConfirm: () => deletion.mutate({ id: item.id }),
                       });
                     }}
                     type="button"
                   >
                     <Trash size={16} />
-                    Delete
+                    {t('common.delete')}
                   </button>
                 </CardActionsItem>
               </CardActions>

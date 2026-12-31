@@ -1,6 +1,7 @@
 import { LineChartIcon, TableIcon } from 'lucide-react';
 import { parseAsStringEnum, useQueryState } from 'nuqs';
 import { Button } from '../ui/button';
+import { useTranslation } from '@/i18n';
 
 type ViewType = 'table' | 'chart';
 
@@ -13,6 +14,8 @@ export function OverviewViewToggle({
   defaultView = 'table',
   className,
 }: OverviewViewToggleProps) {
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const [view, setView] = useQueryState<ViewType>(
     'view',
     parseAsStringEnum(['table', 'chart'])
@@ -28,7 +31,13 @@ export function OverviewViewToggle({
         }}
         size="icon"
         title={
-          view === 'table' ? 'Switch to chart view' : 'Switch to table view'
+          view === 'table'
+            ? isZh
+              ? '切换为图表视图'
+              : 'Switch to chart view'
+            : isZh
+              ? '切换为表格视图'
+              : 'Switch to table view'
         }
         variant="ghost"
       >

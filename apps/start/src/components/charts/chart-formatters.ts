@@ -1,7 +1,11 @@
-export const shortDateFmt = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-});
+export function getShortDateFmt(locale = 'en-US') {
+  return new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export const shortDateFmt = getShortDateFmt('en-US');
 
 export const weekdayDateFmt = new Intl.DateTimeFormat('en-US', {
   weekday: 'short',

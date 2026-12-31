@@ -16,6 +16,7 @@ import FeedbackPrompt from '@/components/organization/feedback-prompt';
 import SupporterPrompt from '@/components/organization/supporter-prompt';
 import YearlySwitchPrompt from '@/components/organization/yearly-switch-prompt';
 import { LinkButton } from '@/components/ui/button';
+import { useTranslation, WorkspaceLocaleSync } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { cn } from '@/utils/cn';
 
@@ -65,24 +66,32 @@ export const Route = createFileRoute('/_app/$organizationId')({
   },
   loader: async ({ context, params }) => {
     // myAccess is already warmed in beforeLoad; only organization.get remains.
-    await context.queryClient.prefetchQuery(
+    const organization = await context.queryClient.ensureQueryData(
       context.trpc.organization.get.queryOptions({
         organizationId: params.organizationId,
       })
     );
+    return {
+      defaultLocale: organization.defaultLocale ?? null,
+    };
   },
   pendingComponent: FullPageLoadingState,
-  notFoundComponent: () => (
+  notFoundComponent: OrganizationNotFound,
+});
+
+function OrganizationNotFound() {
+  const { t } = useTranslation();
+  return (
     <EmptyState
-      description="This workspace doesn't exist or you don't have access to it."
+      description={t('language.workspaceNotFoundDescription')}
       icon={Building2Icon}
-      title="Workspace not found"
+      title={t('language.workspaceNotFoundTitle')}
       variant="page"
     >
-      <LinkButton href="/">Go to home</LinkButton>
+      <LinkButton href="/">{t('errors.goBackHome')}</LinkButton>
     </EmptyState>
-  ),
-});
+  );
+}
 
 function Alert({
   title,
@@ -114,6 +123,7 @@ function Alert({
 function Component() {
   const { organizationId } = Route.useParams();
   const trpc = useTRPC();
+  const { localeMeta, t } = useTranslation();
   const { data: organization } = useSuspenseQuery(
     trpc.organization.get.queryOptions({
       organizationId,
@@ -144,6 +154,7 @@ function Component() {
 
   return (
     <>
+      <WorkspaceLocaleSync defaultLocale={organization.defaultLocale} />
       {!(stateMeta.banner || isBillingPage) && (
         <YearlySwitchPrompt organization={organization} />
       )}
@@ -168,8 +179,17 @@ function Component() {
         organization.subscriptionPeriodEventsCount >=
           organization.subscriptionPeriodEventsLimit * 0.8 && (
           <Alert
-            description={`You've used ${Math.round((organization.subscriptionPeriodEventsCount / organization.subscriptionPeriodEventsLimit) * 100)}% of your ${organization.subscriptionPeriodEventsLimit.toLocaleString()} monthly events. If you go over, we keep collecting your events but charts pause until you upgrade.`}
-            title="Approaching your events limit"
+            description={t('billing.approachingLimitDesc', {
+              percent: Math.round(
+                (organization.subscriptionPeriodEventsCount /
+                  organization.subscriptionPeriodEventsLimit) *
+                  100
+              ),
+              limit: organization.subscriptionPeriodEventsLimit.toLocaleString(
+                localeMeta.intlLocale
+              ),
+            })}
+            title={t('billing.approachingLimitTitle')}
           >
             <LinkButton
               params={{
@@ -177,7 +197,7 @@ function Component() {
               }}
               to="/$organizationId/billing"
             >
-              See plans
+              {t('billing.seePlans')}
             </LinkButton>
           </Alert>
         )}
@@ -185,8 +205,14 @@ function Component() {
         organization.isActive &&
         organization.isExceeded && (
           <Alert
-            description={`You hit your monthly events limit on ${format(organization.subscriptionPeriodEventsCountExceededAt, 'PPP')}. We're still collecting your events — nothing is lost — but charts won't show new data until you upgrade or your next cycle starts.`}
-            title="Events limit exceeded"
+            description={t('billing.exceededLimitDesc', {
+              date: format(
+                organization.subscriptionPeriodEventsCountExceededAt,
+                'PPP',
+                { locale: localeMeta.dateFnsLocale }
+              ),
+            })}
+            title={t('billing.exceededLimitTitle')}
           >
             <LinkButton
               params={{
@@ -194,7 +220,7 @@ function Component() {
               }}
               to="/$organizationId/billing"
             >
-              Upgrade now
+              {t('billing.upgradeNow')}
             </LinkButton>
           </Alert>
         )}

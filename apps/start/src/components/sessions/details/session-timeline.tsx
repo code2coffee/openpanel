@@ -8,6 +8,7 @@ import { useEventDrawer } from '@/components/events/use-event-drawer';
 import { WidgetHead, WidgetTitle } from '@/components/overview/overview-widget';
 import { Widget } from '@/components/widget';
 import { fancyMinutes } from '@/hooks/use-numer-formatter';
+import { useTranslation } from '@/i18n';
 import { formatTime } from '@/utils/date';
 
 const MS_PER_SECOND = 1000;
@@ -98,6 +99,8 @@ function PageHeader({
   sessionStart: Date;
   onOpen?: () => void;
 }) {
+  const { locale, localeMeta } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const view = visit.view;
   const content = (
     <>
@@ -110,12 +113,14 @@ function PageHeader({
       )}
       <span className="col min-w-0 flex-1">
         <span className="truncate font-semibold">
-          {view ? visit.path : 'Session started'}
+          {view ? visit.path : isZh ? '会话开始' : 'Session started'}
         </span>
         <span className="text-2xs text-muted-foreground">
-          {formatTime(new Date(visit.startedAt))}
+          {formatTime(new Date(visit.startedAt), localeMeta.intlLocale)}
           {view &&
-            ` · ${fancyMinutes(visit.durationMs / MS_PER_SECOND)} on page`}
+            (isZh
+              ? ` · 停留 ${fancyMinutes(visit.durationMs / MS_PER_SECOND, locale)}`
+              : ` · ${fancyMinutes(visit.durationMs / MS_PER_SECOND, locale)} on page`)}
         </span>
       </span>
       {view && <Elapsed ms={getElapsedMs(view, sessionStart)} />}

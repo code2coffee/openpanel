@@ -6,16 +6,19 @@ import { ColumnCreatedAt } from '@/components/column-created-at';
 import CopyInput from '@/components/forms/copy-input';
 import { createActionColumn } from '@/components/ui/data-table/data-table-helpers';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useTranslation } from '@/i18n';
 import { handleError, useTRPC } from '@/integrations/trpc/react';
 import { pushModal, showConfirm } from '@/modals';
 import type { RouterOutputs } from '@/trpc/client';
 import { clipboard } from '@/utils/clipboard';
 
 export function useColumns() {
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const columns: ColumnDef<RouterOutputs['client']['list'][number]>[] = [
     {
       accessorKey: 'name',
-      header: 'Name',
+      header: t('common.name'),
       cell: ({ row }) => {
         return <div className="font-medium">{row.original.name}</div>;
       },
@@ -27,7 +30,7 @@ export function useColumns() {
     },
     {
       accessorKey: 'createdAt',
-      header: 'Created at',
+      header: t('common.createdAt'),
       size: ColumnCreatedAt.size,
       cell: ({ row }) => {
         const item = row.original;
@@ -41,9 +44,10 @@ export function useColumns() {
       const deletion = useMutation(
         trpc.client.remove.mutationOptions({
           onSuccess() {
-            toast('Success', {
-              description:
-                'Client revoked, incoming requests will be rejected.',
+            toast(isZh ? '操作成功' : 'Success', {
+              description: isZh
+                ? '客户端已吊销，后续请求将被拒绝。'
+                : 'Client revoked, incoming requests will be rejected.',
             });
             queryClient.invalidateQueries(trpc.client.list.pathFilter());
           },
@@ -53,21 +57,23 @@ export function useColumns() {
       return (
         <>
           <DropdownMenuItem onClick={() => clipboard(client.id)}>
-            Copy client ID
+            {isZh ? '复制 Client ID' : 'Copy client ID'}
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {
               pushModal('EditClient', client);
             }}
           >
-            Edit
+            {t('common.edit')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={() => {
               showConfirm({
-                title: 'Revoke client',
-                text: 'Are you sure you want to revoke this client? This action cannot be undone.',
+                title: isZh ? '吊销客户端' : 'Revoke client',
+                text: isZh
+                  ? '确定要吊销此客户端吗？此操作无法撤销。'
+                  : 'Are you sure you want to revoke this client? This action cannot be undone.',
                 onConfirm() {
                   deletion.mutate({
                     id: client.id,
@@ -77,7 +83,7 @@ export function useColumns() {
             }}
             variant="destructive"
           >
-            Revoke
+            {isZh ? '吊销' : 'Revoke'}
           </DropdownMenuItem>
         </>
       );

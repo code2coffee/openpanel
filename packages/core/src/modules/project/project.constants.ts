@@ -4,6 +4,7 @@
 // extends it as a bound identifier.
 
 import { z } from 'zod';
+import { zOrganizationLocale } from '../organization/organization.constants';
 import {
   type IChartEventFilter,
   zChartEvent,
@@ -33,6 +34,7 @@ export const zUpdateProject = z.object({
   crossDomain: z.boolean().optional(),
   allowUnsafeRevenueTracking: z.boolean().optional(),
   aiStoreContent: z.boolean().optional(),
+  defaultLocale: zOrganizationLocale.nullable().optional(),
 });
 
 export const zProjectFilterIp = z.object({
@@ -91,6 +93,7 @@ export const zProject = z.object({
   crossDomain: z.boolean().default(false),
   allowUnsafeRevenueTracking: z.boolean().default(false),
   aiStoreContent: z.boolean().default(true),
+  defaultLocale: zOrganizationLocale.nullable().optional(),
 });
 export type IProjectEdit = z.infer<typeof zProject>;
 
@@ -103,5 +106,6 @@ export const zProjectUpdate = z.object({
   crossDomain: z.boolean().optional(),
   allowUnsafeRevenueTracking: z.boolean().optional(),
   aiStoreContent: z.boolean().optional(),
+  defaultLocale: zOrganizationLocale.nullable().optional(),
 });
 export type IProjectUpdate = z.infer<typeof zProjectUpdate>;

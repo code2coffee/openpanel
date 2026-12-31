@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { SerieIcon } from '../report-chart/common/serie-icon';
 import { Widget, WidgetBody } from '../widget';
-import { OVERVIEW_COLUMNS_NAME } from './overview-constants';
 import OverviewDetailsButton from './overview-details-button';
 import {
   OverviewLineChart,
@@ -18,6 +17,7 @@ import {
 import { useOverviewOptions } from './useOverviewOptions';
 import { useOverviewWidgetV2 } from './useOverviewWidget';
 import { useEventQueryFilters } from '@/hooks/use-event-query-filters';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { pushModal } from '@/modals';
 
@@ -33,38 +33,40 @@ export default function OverviewTopSources({
   const [filters, setFilter] = useEventQueryFilters();
   const [searchQuery, setSearchQuery] = useState('');
   const [view] = useOverviewView();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const [widget, setWidget, widgets] = useOverviewWidgetV2('sources', {
     referrer_name: {
-      title: 'Top sources',
-      btn: 'Refs',
+      title: isZh ? '主要来源' : 'Top sources',
+      btn: isZh ? '来源' : 'Refs',
     },
     referrer: {
-      title: 'Top urls',
-      btn: 'Urls',
+      title: isZh ? '来源 URL' : 'Top urls',
+      btn: 'URL',
     },
     referrer_type: {
-      title: 'Top types',
-      btn: 'Types',
+      title: isZh ? '来源类型' : 'Top types',
+      btn: isZh ? '类型' : 'Types',
     },
     utm_source: {
       title: 'UTM Source',
-      btn: 'Source',
+      btn: isZh ? 'UTM 来源' : 'Source',
     },
     utm_medium: {
       title: 'UTM Medium',
-      btn: 'Medium',
+      btn: isZh ? 'UTM 媒介' : 'Medium',
     },
     utm_campaign: {
       title: 'UTM Campaign',
-      btn: 'Campaign',
+      btn: isZh ? 'UTM 活动' : 'Campaign',
     },
     utm_term: {
       title: 'UTM Term',
-      btn: 'Term',
+      btn: isZh ? 'UTM 关键词' : 'Term',
     },
     utm_content: {
       title: 'UTM Content',
-      btn: 'Content',
+      btn: isZh ? 'UTM 内容' : 'Content',
     },
   });
   const trpc = useTRPC();
@@ -121,7 +123,9 @@ export default function OverviewTopSources({
           className="border-b-0 pb-2"
           onSearchChange={setSearchQuery}
           onTabChange={setWidget}
-          searchPlaceholder={`Search ${widget.btn.toLowerCase()}`}
+          searchPlaceholder={
+            isZh ? `搜索${widget.btn}` : `Search ${widget.btn.toLowerCase()}`
+          }
           searchValue={searchQuery}
           tabs={tabs}
         />
@@ -144,7 +148,7 @@ export default function OverviewTopSources({
           ) : (
             <OverviewWidgetTableGeneric
               column={{
-                name: OVERVIEW_COLUMNS_NAME[widget.key],
+                name: t(`overview.columns.${widget.key}`),
                 render(item) {
                   return (
                     <div className="row relative min-w-0 items-center gap-2">
@@ -163,7 +167,10 @@ export default function OverviewTopSources({
                         }}
                         type="button"
                       >
-                        {(item.name || 'Direct / Not set')
+                        {(
+                          item.name ||
+                          (isZh ? '直接访问 / 未设置' : 'Direct / Not set')
+                        )
                           .replace(/https?:\/\//, '')
                           .replace('www.', '')}
                       </button>

@@ -6,6 +6,7 @@ import { InstallGuide } from '@/components/onboarding/install-guide';
 import { Combobox } from '@/components/ui/combobox';
 import { useAppContext } from '@/hooks/use-app-context';
 import { useAppParams } from '@/hooks/use-app-params';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 
 export const Route = createFileRoute(
@@ -16,6 +17,8 @@ export const Route = createFileRoute(
 
 function Component() {
   const { projectId } = useAppParams();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const trpc = useTRPC();
   const { apiUrl, isSelfHosted } = useAppContext();
   const { data: project } = useQuery(
@@ -43,7 +46,7 @@ function Component() {
             label: candidate.name,
           }))}
           onChange={setSelectedClientId}
-          placeholder="Select client"
+          placeholder={isZh ? '选择客户端' : 'Select client'}
           searchable
           value={client.id}
         />

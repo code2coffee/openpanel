@@ -18,6 +18,7 @@ import { TABLE_NAMES } from '../../shared/ch-tables';
 import { hashClientSecret, newClientSecret } from '../../shared/client-secret';
 import { getId } from '../../slug-id';
 import { getClientByIdCached } from '../client/client.service';
+import type { OrganizationLocale } from '../organization/organization.constants';
 import type { IProjectFilters } from './project.constants';
 
 // `getLastEventPerProject` sends session_timezone=UTC; `getProjectEventsCount` is a
@@ -401,6 +402,7 @@ export function createProjectService(
       crossDomain?: boolean;
       allowUnsafeRevenueTracking?: boolean;
       aiStoreContent?: boolean;
+      defaultLocale?: OrganizationLocale | null;
       filters?: IProjectFilters[];
     }
   ): Promise<IServiceProject | null> {
@@ -433,6 +435,9 @@ export function createProjectService(
     }
     if (input.aiStoreContent !== undefined) {
       updateData.aiStoreContent = input.aiStoreContent;
+    }
+    if (input.defaultLocale !== undefined) {
+      updateData.defaultLocale = input.defaultLocale;
     }
     if (input.filters !== undefined) {
       updateData.filters = input.filters;

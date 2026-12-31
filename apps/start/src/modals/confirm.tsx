@@ -2,6 +2,7 @@ import { popModal } from '.';
 import { ModalContent, ModalHeader } from './Modal/Container';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
+import { useTranslation } from '@/i18n';
 
 export type ConfirmProps = {
   title: string;
@@ -16,6 +17,7 @@ export default function Confirm({
   onConfirm,
   onCancel,
 }: ConfirmProps) {
+  const { t } = useTranslation();
   return (
     <ModalContent>
       <ModalHeader title={title} />
@@ -28,7 +30,7 @@ export default function Confirm({
           }}
           variant="outline"
         >
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button
           onClick={() => {
@@ -36,7 +38,7 @@ export default function Confirm({
             onConfirm();
           }}
         >
-          Yes
+          {t('common.confirm')}
         </Button>
       </DialogFooter>
     </ModalContent>

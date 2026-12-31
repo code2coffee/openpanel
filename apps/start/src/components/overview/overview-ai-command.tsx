@@ -10,6 +10,7 @@ import {
   useEventQueryFilters,
   useEventQueryNamesFilter,
 } from '@/hooks/use-event-query-filters';
+import { useTranslation } from '@/i18n';
 import { handleError, useTRPC } from '@/integrations/trpc/react';
 import { cn } from '@/utils/cn';
 
@@ -28,6 +29,8 @@ export function OverviewAICommand({ className }: { className?: string }) {
   const [eventNames] = useEventQueryNamesFilter();
   const [eventFilters] = useEventQueryFilters();
   const trpc = useTRPC();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
 
   const [value, setValue] = useState('');
 
@@ -56,7 +59,9 @@ export function OverviewAICommand({ className }: { className?: string }) {
         if (applied === 0) {
           toast(
             result.summary ||
-              "Couldn't translate that into a filter — try rephrasing."
+              (isZh
+                ? '无法将该指令转换为筛选条件，请换一种说法重试。'
+                : "Couldn't translate that into a filter — try rephrasing.")
           );
         } else if (result.summary) {
           toast(result.summary);
@@ -103,7 +108,7 @@ export function OverviewAICommand({ className }: { className?: string }) {
         <Loader2Icon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
       )}
       <Input
-        aria-label="AI filter command"
+        aria-label={isZh ? 'AI 筛选指令' : 'AI filter command'}
         className="pl-8"
         disabled={pending}
         onChange={(e) => setValue(e.target.value)}
@@ -113,7 +118,11 @@ export function OverviewAICommand({ className }: { className?: string }) {
             submit();
           }
         }}
-        placeholder='Try: "last 7 days, mobile only"'
+        placeholder={
+          isZh
+            ? '试试输入：“过去 7 天，仅移动端”'
+            : 'Try: "last 7 days, mobile only"'
+        }
         value={value}
       />
     </div>

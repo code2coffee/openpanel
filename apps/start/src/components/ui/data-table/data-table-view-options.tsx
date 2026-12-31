@@ -31,6 +31,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 interface DataTableViewOptionsProps<TData> {
@@ -92,6 +93,8 @@ function SortableColumnItem({
 export function DataTableViewOptions<TData>({
   table,
 }: DataTableViewOptionsProps<TData>) {
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const allColumns = table.getAllColumns();
   const filterableColumns = allColumns.filter(
     (column) => typeof column.accessorFn !== 'undefined' && column.getCanHide()
@@ -167,20 +170,24 @@ export function DataTableViewOptions<TData>({
     <Popover>
       <PopoverTrigger asChild>
         <Button
-          aria-label="Toggle columns"
+          aria-label={isZh ? '切换列显示' : 'Toggle columns'}
           className="ml-auto hidden lg:flex"
           icon={Settings2Icon}
           role="combobox"
           variant="outline"
         >
-          View
+          {isZh ? '视图' : 'View'}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-52 p-0">
         <Command>
-          <CommandInput placeholder="Search columns..." />
+          <CommandInput
+            placeholder={isZh ? '搜索列...' : 'Search columns...'}
+          />
           <CommandList>
-            <CommandEmpty>No columns found.</CommandEmpty>
+            <CommandEmpty>
+              {isZh ? '未找到匹配列。' : 'No columns found.'}
+            </CommandEmpty>
             <CommandGroup>
               <DndContext
                 collisionDetection={closestCenter}
@@ -209,7 +216,7 @@ export function DataTableViewOptions<TData>({
                 onSelect={handleReset}
               >
                 <RotateCcw className="mr-2 size-4" />
-                Reset to default
+                {isZh ? '恢复默认' : 'Reset to default'}
               </CommandItem>
             </CommandGroup>
           </CommandList>

@@ -11,6 +11,7 @@ import { ChartTooltip, type ChartTooltipProps } from './tooltip/chart-tooltip';
 import { SerieIcon } from '@/components/report-chart/common/serie-icon';
 import { useFormatDateInterval } from '@/hooks/use-format-date-interval';
 import { fancyMinutes, useNumber } from '@/hooks/use-numer-formatter';
+import { type Locale, useTranslation } from '@/i18n';
 import { cn } from '@/utils/cn';
 
 const TOOLTIP_MIN_WIDTH = 168;
@@ -394,6 +395,7 @@ export function OPTooltipCard({
 
 function OPTooltipRowView({ row }: { row: OPTooltipRow }) {
   const number = useNumber();
+  const { locale } = useTranslation();
   const hasValue = row.value != null;
   const prev = row.previous ?? null;
   const showPrev = prev != null;
@@ -402,7 +404,9 @@ function OPTooltipRowView({ row }: { row: OPTooltipRow }) {
   const diff =
     showDiff && hasValue ? getPreviousMetric(row.value!, prev) : null;
   const formatValue = (value: number) =>
-    row.format ? row.format(value) : formatOPValue(value, row.unit, number);
+    row.format
+      ? row.format(value)
+      : formatOPValue(value, row.unit, number, locale);
 
   return (
     <div className="flex gap-2">
@@ -458,7 +462,8 @@ function OPTooltipRowView({ row }: { row: OPTooltipRow }) {
 function formatOPValue(
   value: number | string | null | undefined,
   unit: OPTooltipUnit | undefined,
-  number: ReturnType<typeof useNumber>
+  number: ReturnType<typeof useNumber>,
+  locale: Locale = 'en'
 ): string {
   if (value == null) {
     return '–';
@@ -472,7 +477,7 @@ function formatOPValue(
       // Stored in cents — convert to dollars
       return number.currency(value / 100, { short: true });
     case 'min':
-      return fancyMinutes(value);
+      return fancyMinutes(value, locale);
     case 'pct':
       return `${number.format(value)} %`;
     case 'raw':

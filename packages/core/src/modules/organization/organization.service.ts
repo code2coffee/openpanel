@@ -38,6 +38,7 @@ import {
   type IProjectAccessGrant,
   isValidTimezone,
   normalizeOrganizationRole,
+  type OrganizationLocale,
   type OrganizationRole,
   type ProjectScope,
   STORED_ADMIN_ROLES,
@@ -815,6 +816,7 @@ export async function updateOrganization(
     id: string;
     name: string;
     timezone: string;
+    defaultLocale?: OrganizationLocale | null;
   }
 ) {
   const db = deps.db;
@@ -825,6 +827,9 @@ export async function updateOrganization(
     data: {
       name: input.name,
       timezone: input.timezone,
+      ...(input.defaultLocale !== undefined
+        ? { defaultLocale: input.defaultLocale }
+        : {}),
     },
   });
 }
@@ -1145,6 +1150,7 @@ export function createOrganizationService(
       id: string;
       name: string;
       timezone: string;
+      defaultLocale?: OrganizationLocale | null;
     }): ReturnType<typeof updateOrganization> =>
       updateOrganization(deps, input),
     scheduleDeletion: (organizationId: string): Promise<void> =>

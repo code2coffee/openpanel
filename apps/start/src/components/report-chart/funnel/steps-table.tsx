@@ -17,6 +17,7 @@ import {
 } from '@/components/report-table/report-data-table';
 import { Button } from '@/components/ui/button';
 import { fancyMinutes, useNumber } from '@/hooks/use-numer-formatter';
+import { useTranslation } from '@/i18n';
 import { pushModal } from '@/modals';
 import type { RouterOutputs } from '@/trpc/client';
 import { getChartColor } from '@/utils/theme';
@@ -192,6 +193,7 @@ function FunnelMetrics({
   timeToConvert: ITimeToConvertAggregation | undefined;
 }) {
   const number = useNumber();
+  const { locale } = useTranslation();
   const change = (
     current: number,
     before: number | null | undefined,
@@ -237,7 +239,7 @@ function FunnelMetrics({
           change={change(totalTimeToConvert, previous?.timeToConvert, true)}
           detail={`${timeToConvertAggregations[timeToConvert]}, first to last step`}
           label="Time to convert"
-          value={fancyMinutes(totalTimeToConvert)}
+          value={fancyMinutes(totalTimeToConvert, locale)}
         />
       )}
     </StatStrip>

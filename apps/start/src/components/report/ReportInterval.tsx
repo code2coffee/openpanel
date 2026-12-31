@@ -21,6 +21,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
+import { useTranslation } from '@/i18n';
 import { cn } from '@/utils/cn';
 
 interface ReportIntervalProps {
@@ -45,6 +46,7 @@ export function ReportInterval({
   startDate,
   endDate,
 }: ReportIntervalProps) {
+  const { locale, t } = useTranslation();
   if (
     chartType !== 'linear' &&
     chartType !== 'histogram' &&
@@ -64,21 +66,21 @@ export function ReportInterval({
   const items = [
     {
       value: 'minute',
-      label: 'Minute',
+      label: t('intervals.minute'),
       disabled: !isMinuteIntervalEnabledByRange(range),
     },
     {
       value: 'hour',
-      label: 'Hour',
+      label: t('intervals.hour'),
       disabled: !isHourIntervalEnabled,
     },
     {
       value: 'day',
-      label: 'Day',
+      label: t('intervals.day'),
     },
     {
       value: 'week',
-      label: 'Week',
+      label: t('intervals.week'),
       disabled:
         range === 'today' ||
         range === 'lastHour' ||
@@ -88,7 +90,7 @@ export function ReportInterval({
     },
     {
       value: 'month',
-      label: 'Month',
+      label: t('intervals.month'),
       disabled:
         range === 'today' ||
         range === 'lastHour' ||
@@ -98,24 +100,26 @@ export function ReportInterval({
   ];
 
   const selectedItem = items.find((item) => item.value === interval);
+  const intervalLabel = locale === 'zh-CN' ? '粒度' : 'Interval';
+  const selectLabel = locale === 'zh-CN' ? '选择时间粒度' : 'Select interval';
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          aria-label={`Interval: ${selectedItem?.label ?? 'none'}`}
+          aria-label={`${intervalLabel}: ${selectedItem?.label ?? t('common.none')}`}
           className={cn('justify-start', className)}
           icon={ClockIcon}
           responsive
           size={size}
           variant={variant}
         >
-          {items.find((item) => item.value === interval)?.label || 'Interval'}
+          {selectedItem?.label || intervalLabel}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56">
         <DropdownMenuLabel className="row items-center justify-between">
-          Select interval
+          {selectLabel}
           {!!selectedItem && (
             <CommandShortcut>{selectedItem?.label}</CommandShortcut>
           )}

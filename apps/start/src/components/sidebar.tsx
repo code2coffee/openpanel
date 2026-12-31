@@ -14,12 +14,14 @@ import SidebarOrganizationMenu, {
 import SidebarProjectMenu from './sidebar-project-menu';
 import { Button } from './ui/button';
 import { useAppContext } from '@/hooks/use-app-context';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { cn } from '@/utils/cn';
 
 export function Sidebar() {
   const { organizationId, projectId } = useParams({ strict: false });
   const trpc = useTRPC();
+  const { t } = useTranslation();
 
   // Get organizations data
   const { data: organizations = [] } = useQuery(
@@ -54,7 +56,9 @@ export function Sidebar() {
   return (
     <SidebarContainer organizations={organizations} projects={projects}>
       <ActionOrganizationCTAButton />
-      <SidebarSectionLabel className="mt-2">Organization</SidebarSectionLabel>
+      <SidebarSectionLabel className="mt-2">
+        {t('sidebar.organization')}
+      </SidebarSectionLabel>
       <SidebarOrganizationMenu
         organization={organizations.find((o) => o.id === organizationId)!}
       />
@@ -81,6 +85,7 @@ export function SidebarContainer({
   const [active, setActive] = useState(false);
   const location = useLocation();
   const { isSelfHosted } = useAppContext();
+  const { t } = useTranslation();
 
   useEffect(() => {
     setActive(false);
@@ -89,6 +94,7 @@ export function SidebarContainer({
   return (
     <>
       <button
+        aria-label={t('common.close')}
         className={cn(
           'fixed top-0 right-0 bottom-0 left-0 z-40 backdrop-blur-sm transition-opacity',
           active
@@ -96,6 +102,7 @@ export function SidebarContainer({
             : 'pointer-events-none opacity-0'
         )}
         onClick={() => setActive(false)}
+        tabIndex={active ? 0 : -1}
         type="button"
       />
       <div
@@ -107,6 +114,8 @@ export function SidebarContainer({
       >
         <div className="absolute -right-12 flex h-16 items-center lg:hidden">
           <Button
+            aria-expanded={active}
+            aria-label={t('sidebar.toggleNavigation')}
             onClick={() => setActive((p) => !p)}
             size="icon"
             variant={'outline'}
@@ -141,9 +150,9 @@ export function SidebarContainer({
                 className="size-4 shrink-0 text-rose-500"
                 strokeWidth={1.75}
               />
-              <span className="flex-1 truncate">Support us</span>
+              <span className="flex-1 truncate">{t('common.supportUs')}</span>
               <span className="text-muted-foreground text-xs">
-                Pay what you want
+                {t('common.payWhatYouWant')}
               </span>
             </a>
           )}
@@ -156,7 +165,7 @@ export function SidebarContainer({
               target="_blank"
             >
               <BookOpenIcon className="size-4" />
-              Docs
+              {t('common.docs')}
             </a>
             <div className="flex-1" />
             <ProfileToggle className={cn(SIDEBAR_FOOTER_BUTTON, 'size-8')} />

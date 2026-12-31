@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, useRouter } from '@tanstack/react-router';
 import { PageHeader } from '@/components/page-header';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePageTabs } from '@/hooks/use-page-tabs';
+import { useTranslation } from '@/i18n';
 import { createProjectTitle, PAGE_TITLES } from '@/utils/title';
 
 export const Route = createFileRoute(
@@ -21,10 +22,12 @@ export const Route = createFileRoute(
 
 function Component() {
   const router = useRouter();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
 
   const { activeTab, tabs } = usePageTabs([
-    { id: 'installed', label: 'Installed' },
-    { id: 'available', label: 'Available' },
+    { id: 'installed', label: t('integrations.tabInstalled') },
+    { id: 'available', label: t('integrations.tabAvailable') },
   ]);
 
   const handleTabChange = (tabId: string) => {
@@ -37,8 +40,10 @@ function Component() {
   return (
     <div className="container p-8">
       <PageHeader
-        description="Manage your integrations here"
-        title="Integrations"
+        description={
+          isZh ? '在此管理项目的外部集成' : 'Manage your integrations here'
+        }
+        title={t('integrations.title')}
       />
 
       <Tabs

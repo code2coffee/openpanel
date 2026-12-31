@@ -6,6 +6,7 @@ import { Tooltiper } from '../ui/tooltip';
 import { WidgetTable, type Props as WidgetTableProps } from '../widget-table';
 import { useEventQueryFilters } from '@/hooks/use-event-query-filters';
 import { useNumber } from '@/hooks/use-numer-formatter';
+import { useTranslation } from '@/i18n';
 import type { RouterOutputs } from '@/trpc/client';
 import { cn } from '@/utils/cn';
 
@@ -230,17 +231,19 @@ export function OverviewWidgetTableLoading({
 }: {
   className?: string;
 }) {
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   return (
     <OverviewWidgetTable
       className={className}
       columns={[
         {
-          name: 'Path',
+          name: isZh ? '路径' : 'Path',
           render: () => <Skeleton className="h-4 w-1/3" />,
           width: 'w-full',
         },
         {
-          name: 'Sessions',
+          name: isZh ? '会话' : 'Sessions',
           render: () => <Skeleton className="h-4 w-[30px]" />,
           width: '84px',
         },
@@ -281,6 +284,8 @@ export function OverviewWidgetTablePages({
 }) {
   const [_filters, setFilter] = useEventQueryFilters();
   const number = useNumber();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const maxSessions = Math.max(...data.map((item) => item.sessions));
   const totalRevenue = data.reduce((sum, item) => sum + (item.revenue ?? 0), 0);
   const hasRevenue = data.some((item) => (item.revenue ?? 0) > 0);
@@ -289,7 +294,7 @@ export function OverviewWidgetTablePages({
       className={className}
       columns={[
         {
-          name: 'Path',
+          name: isZh ? '路径' : 'Path',
           width: 'w-full',
           responsive: { priority: 1 }, // Always visible
           render(item) {
@@ -317,11 +322,17 @@ export function OverviewWidgetTablePages({
                         )}
                       </>
                     ) : (
-                      <span className="opacity-40">Not set</span>
+                      <span className="opacity-40">
+                        {isZh ? '未设置' : 'Not set'}
+                      </span>
                     )}
                   </button>
                   <a
-                    aria-label={`Open ${item.origin}${item.path} in a new tab`}
+                    aria-label={
+                      isZh
+                        ? `在新标签页打开 ${item.origin}${item.path}`
+                        : `Open ${item.origin}${item.path} in a new tab`
+                    }
                     className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover/row:opacity-100"
                     href={item.origin + item.path}
                     rel="noreferrer"
@@ -337,7 +348,7 @@ export function OverviewWidgetTablePages({
         ...(hasRevenue
           ? [
               {
-                name: 'Revenue',
+                name: isZh ? '收入' : 'Revenue',
                 width: '100px',
                 responsive: { priority: 3 }, // Always show if possible
                 getSortValue: (item: (typeof data)[number]) =>
@@ -362,7 +373,7 @@ export function OverviewWidgetTablePages({
             ]
           : []),
         {
-          name: 'Views',
+          name: isZh ? '浏览量' : 'Views',
           width: '84px',
           responsive: { priority: 2 }, // Always show if possible
           getSortValue: (item: (typeof data)[number]) => item.pageviews,
@@ -377,7 +388,7 @@ export function OverviewWidgetTablePages({
           },
         },
         {
-          name: 'Sess.',
+          name: isZh ? '会话' : 'Sess.',
           width: '84px',
           responsive: { priority: 2 }, // Always show if possible
           getSortValue: (item: (typeof data)[number]) => item.sessions,
@@ -618,6 +629,8 @@ export function OverviewWidgetTableGeneric({
   };
 }) {
   const number = useNumber();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const maxSessions = Math.max(...data.map((item) => item.sessions));
   const totalRevenue = data.reduce((sum, item) => sum + (item.revenue ?? 0), 0);
   const hasRevenue = data.some((item) => (item.revenue ?? 0) > 0);
@@ -634,7 +647,7 @@ export function OverviewWidgetTableGeneric({
         ...(hasRevenue
           ? [
               {
-                name: 'Revenue',
+                name: isZh ? '收入' : 'Revenue',
                 width: '100px',
                 responsive: { priority: 3 },
                 getSortValue: (
@@ -664,7 +677,7 @@ export function OverviewWidgetTableGeneric({
         ...(hasPageviews
           ? [
               {
-                name: 'Views',
+                name: isZh ? '浏览量' : 'Views',
                 width: '84px',
                 responsive: { priority: 2 },
                 getSortValue: (
@@ -683,7 +696,7 @@ export function OverviewWidgetTableGeneric({
             ]
           : []),
         {
-          name: 'Sess.',
+          name: isZh ? '会话' : 'Sess.',
           width: '84px',
           responsive: { priority: 2 },
           getSortValue: (
@@ -723,13 +736,15 @@ export function OverviewWidgetTableEvents({
   onItemClick?: (name: string) => void;
 }) {
   const number = useNumber();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const maxCount = Math.max(...data.map((item) => item.count), 1);
   return (
     <OverviewWidgetTable
       className={className}
       columns={[
         {
-          name: 'Event',
+          name: isZh ? '事件' : 'Event',
           width: 'w-full',
           responsive: { priority: 1 },
           render(item) {
@@ -741,14 +756,14 @@ export function OverviewWidgetTableEvents({
                   onClick={() => onItemClick?.(item.name)}
                   type="button"
                 >
-                  {item.name || 'Not set'}
+                  {item.name || (isZh ? '未设置' : 'Not set')}
                 </button>
               </div>
             );
           },
         },
         {
-          name: 'Count',
+          name: isZh ? '次数' : 'Count',
           width: '84px',
           responsive: { priority: 2 },
           getSortValue: (item: EventTableItem) => item.count,

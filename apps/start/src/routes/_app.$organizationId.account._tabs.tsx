@@ -4,6 +4,7 @@ import { PageContainer } from '@/components/page-container';
 import { PageHeader } from '@/components/page-header';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePageTabs } from '@/hooks/use-page-tabs';
+import { useTranslation } from '@/i18n';
 
 export const Route = createFileRoute('/_app/$organizationId/account/_tabs')({
   component: Component,
@@ -13,10 +14,15 @@ export const Route = createFileRoute('/_app/$organizationId/account/_tabs')({
 function Component() {
   const router = useRouter();
   const { organizationId } = Route.useParams();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const { activeTab, tabs } = usePageTabs([
-    { id: 'account', label: 'Profile' },
-    { id: 'email-preferences', label: 'Email preferences' },
-    { id: 'two-factor', label: 'Two-factor auth' },
+    { id: 'account', label: t('account.profile') },
+    {
+      id: 'email-preferences',
+      label: isZh ? '邮件偏好' : 'Email preferences',
+    },
+    { id: 'two-factor', label: isZh ? '双重验证' : 'Two-factor auth' },
   ]);
 
   const handleTabChange = (tabId: string) => {
@@ -35,7 +41,7 @@ function Component() {
 
   return (
     <PageContainer>
-      <PageHeader title="Your account" />
+      <PageHeader title={isZh ? '你的账号' : 'Your account'} />
       <Tabs
         className="mt-2 mb-8"
         onValueChange={handleTabChange}

@@ -18,6 +18,7 @@ import { ProjectLink } from '@/components/links';
 import { PageContainer } from '@/components/page-container';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
+import { useTranslation } from '@/i18n';
 import { handleError, useTRPC } from '@/integrations/trpc/react';
 import { pushModal, showConfirm } from '@/modals';
 import { cn } from '@/utils/cn';
@@ -44,6 +45,8 @@ export const Route = createFileRoute(
 
 function Component() {
   const { projectId } = Route.useParams();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const trpc = useTRPC();
   const query = useQuery(
     trpc.cohort.list.queryOptions({
@@ -102,22 +105,32 @@ function Component() {
       <PageHeader
         actions={
           <Button icon={PlusIcon} onClick={() => pushModal('AddCohort')}>
-            <span className="max-sm:hidden">Create cohort</span>
-            <span className="sm:hidden">Cohort</span>
+            <span className="max-sm:hidden">
+              {isZh ? '创建分群' : 'Create cohort'}
+            </span>
+            <span className="sm:hidden">{isZh ? '分群' : 'Cohort'}</span>
           </Button>
         }
         className="mb-8"
-        description="Create and manage user segments based on events and properties"
-        title="Cohorts"
+        description={
+          isZh
+            ? '基于事件与属性创建并管理用户分群'
+            : 'Create and manage user segments based on events and properties'
+        }
+        title={t('cohorts.title')}
       />
       {cohorts.length === 0 ? (
         <EmptyState
-          description="Group people by what they did or who they are, then filter any report or funnel by that group."
+          description={
+            isZh
+              ? '按行为或属性对用户分组，然后在任意报表或漏斗中按该分群筛选。'
+              : 'Group people by what they did or who they are, then filter any report or funnel by that group.'
+          }
           icon={UsersIcon}
-          title="No cohorts yet"
+          title={t('cohorts.emptyTitle')}
         >
           <Button icon={PlusIcon} onClick={() => pushModal('AddCohort')}>
-            Create cohort
+            {isZh ? '创建分群' : 'Create cohort'}
           </Button>
         </EmptyState>
       ) : (
@@ -147,19 +160,23 @@ function Component() {
                         <UsersIcon size={14} />
                         <span>
                           {displayCount.toLocaleString()}{' '}
-                          {displayCount === 1 ? 'member' : 'members'}
+                          {isZh
+                            ? '位成员'
+                            : displayCount === 1
+                              ? 'member'
+                              : 'members'}
                         </span>
                       </div>
                       {cohort.lastComputedAt && (
                         <div className={cn('text-xs')}>
-                          Updated{' '}
+                          {isZh ? '更新于 ' : 'Updated '}
                           {format(cohort.lastComputedAt, 'MMM d, HH:mm')}
                         </div>
                       )}
                     </div>
                     {cohort.isStatic && (
                       <div className="mt-1 inline-flex w-fit rounded bg-blue-100 px-2 py-0.5 text-blue-700 text-xs">
-                        Static
+                        {isZh ? '静态' : 'Static'}
                       </div>
                     )}
                   </div>
@@ -172,7 +189,7 @@ function Component() {
                       type="button"
                     >
                       <DownloadIcon size={16} />
-                      Download
+                      {t('common.download')}
                     </button>
                   </CardActionsItem>
                   {!cohort.isStatic && (
@@ -184,7 +201,7 @@ function Component() {
                         type="button"
                       >
                         <RefreshCwIcon size={16} />
-                        Refresh
+                        {t('common.refresh')}
                       </button>
                     </CardActionsItem>
                   )}
@@ -202,7 +219,7 @@ function Component() {
                       type="button"
                     >
                       <PencilIcon size={16} />
-                      Edit
+                      {t('common.edit')}
                     </button>
                   </CardActionsItem>
                   <CardActionsItem asChild className="w-full">
@@ -212,22 +229,24 @@ function Component() {
                       type="button"
                     >
                       <CopyIcon size={16} />
-                      Duplicate
+                      {isZh ? '复制' : 'Duplicate'}
                     </button>
                   </CardActionsItem>
                   <CardActionsItem asChild className="w-full text-destructive">
                     <button
                       onClick={() => {
                         showConfirm({
-                          title: 'Delete cohort',
-                          text: 'Are you sure you want to delete this cohort? This action cannot be undone.',
+                          title: isZh ? '删除分群' : 'Delete cohort',
+                          text: isZh
+                            ? '确定要删除此分群吗？此操作无法撤销。'
+                            : 'Are you sure you want to delete this cohort? This action cannot be undone.',
                           onConfirm: () => deletion.mutate({ id: cohort.id }),
                         });
                       }}
                       type="button"
                     >
                       <TrashIcon size={16} />
-                      Delete
+                      {t('common.delete')}
                     </button>
                   </CardActionsItem>
                 </CardActions>

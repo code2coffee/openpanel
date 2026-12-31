@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { InputDateTime } from '@/components/ui/input-date-time';
 import { useAppParams } from '@/hooks/use-app-params';
+import { useTranslation } from '@/i18n';
 import { handleError, useTRPC } from '@/integrations/trpc/react';
 
 type IForm = z.infer<typeof zCreateReference>;
@@ -27,6 +28,8 @@ export default function AddReference({
   datetime,
 }: AddReferenceProps = {}) {
   const { projectId } = useAppParams();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const queryClient = useQueryClient();
   const { register, handleSubmit, formState, control } = useForm<IForm>({
     resolver: zodResolver(zCreateReference),
@@ -43,8 +46,8 @@ export default function AddReference({
     trpc.reference.create.mutationOptions({
       onSuccess() {
         queryClient.invalidateQueries(trpc.reference.pathFilter());
-        toast('Success', {
-          description: 'Reference created.',
+        toast(isZh ? '操作成功' : 'Success', {
+          description: isZh ? '参考标记已创建。' : 'Reference created.',
         });
         popModal();
       },
@@ -54,26 +57,36 @@ export default function AddReference({
 
   return (
     <ModalContent>
-      <ModalHeader title="Add reference" />
+      <ModalHeader title={isZh ? '新建参考标记' : 'Add reference'} />
       <form
         className="flex flex-col gap-4"
         onSubmit={handleSubmit((values) => mutation.mutate(values))}
       >
-        <InputWithLabel label="Title" {...register('title')} autoFocus />
-        <InputWithLabel label="Description" {...register('description')} />
+        <InputWithLabel
+          label={isZh ? '标题' : 'Title'}
+          {...register('title')}
+          autoFocus
+        />
+        <InputWithLabel
+          label={t('common.description')}
+          {...register('description')}
+        />
         <Controller
           control={control}
           name="datetime"
           render={({ field }) => (
-            <InputDateTime {...field} label="Date and time" />
+            <InputDateTime
+              {...field}
+              label={isZh ? '日期与时间' : 'Date and time'}
+            />
           )}
         />
         <DialogFooter>
           <Button onClick={() => popModal()} type="button" variant="outline">
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button disabled={!formState.isDirty} type="submit">
-            Create
+            {t('common.create')}
           </Button>
         </DialogFooter>
       </form>

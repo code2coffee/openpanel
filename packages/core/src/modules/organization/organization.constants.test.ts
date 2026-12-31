@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   zEditOrganization,
   zInviteUser,
+  zOrganizationLocale,
   zTimezone,
   zUpdateMemberAccess,
 } from './organization.constants';
@@ -22,6 +23,49 @@ describe('zTimezone', () => {
         id: 'org_1',
         name: 'Acme',
         timezone: 'Mars/Olympus',
+      }).success
+    ).toBe(false);
+  });
+});
+
+describe('zOrganizationLocale', () => {
+  it('accepts supported locales, null (unset), and omitted defaultLocale', () => {
+    expect(zOrganizationLocale.parse('en')).toBe('en');
+    expect(zOrganizationLocale.parse('zh-CN')).toBe('zh-CN');
+    expect(
+      zEditOrganization.parse({
+        id: 'org_1',
+        name: 'Acme',
+        timezone: 'UTC',
+        defaultLocale: 'zh-CN',
+      }).defaultLocale
+    ).toBe('zh-CN');
+    expect(
+      zEditOrganization.parse({
+        id: 'org_1',
+        name: 'Acme',
+        timezone: 'UTC',
+        defaultLocale: null,
+      }).defaultLocale
+    ).toBeNull();
+    expect(
+      zEditOrganization.parse({
+        id: 'org_1',
+        name: 'Acme',
+        timezone: 'UTC',
+      }).defaultLocale
+    ).toBeUndefined();
+  });
+
+  it('rejects unsupported locale codes', () => {
+    expect(zOrganizationLocale.safeParse('fr').success).toBe(false);
+    expect(zOrganizationLocale.safeParse('zh').success).toBe(false);
+    expect(
+      zEditOrganization.safeParse({
+        id: 'org_1',
+        name: 'Acme',
+        timezone: 'UTC',
+        defaultLocale: 'de-DE',
       }).success
     ).toBe(false);
   });

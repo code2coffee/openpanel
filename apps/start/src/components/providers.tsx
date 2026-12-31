@@ -10,6 +10,7 @@ import {
 import { NotificationProvider } from '@/components/notifications/notification-provider';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { PageContextProvider } from '@/contexts/page-context';
+import { I18nProvider } from '@/i18n';
 import { ModalProvider } from '@/modals';
 import type { AppStore } from '@/redux';
 import makeStore from '@/redux';
@@ -23,7 +24,17 @@ const CHART_CONFIG: ChartConfigValue = {
   highlightSpring: SNAPPY_SPRING,
 };
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  userId,
+  initialProjectDefaultLocale,
+  initialWorkspaceDefaultLocale,
+}: {
+  children: React.ReactNode;
+  userId?: string | null;
+  initialProjectDefaultLocale?: string | null;
+  initialWorkspaceDefaultLocale?: string | null;
+}) {
   const storeRef = useRef<AppStore>(undefined);
   if (!storeRef.current) {
     storeRef.current = makeStore();
@@ -32,18 +43,24 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <NuqsAdapter>
       <ThemeProvider>
-        <ReduxProvider store={storeRef.current}>
-          <TooltipProvider delayDuration={200}>
-            <ChartConfigProvider value={CHART_CONFIG}>
-              <PageContextProvider>
-                {children}
-                <NotificationProvider />
-                <Toaster />
-                <ModalProvider />
-              </PageContextProvider>
-            </ChartConfigProvider>
-          </TooltipProvider>
-        </ReduxProvider>
+        <I18nProvider
+          initialProjectDefaultLocale={initialProjectDefaultLocale}
+          initialWorkspaceDefaultLocale={initialWorkspaceDefaultLocale}
+          userId={userId}
+        >
+          <ReduxProvider store={storeRef.current}>
+            <TooltipProvider delayDuration={200}>
+              <ChartConfigProvider value={CHART_CONFIG}>
+                <PageContextProvider>
+                  {children}
+                  <NotificationProvider />
+                  <Toaster />
+                  <ModalProvider />
+                </PageContextProvider>
+              </ChartConfigProvider>
+            </TooltipProvider>
+          </ReduxProvider>
+        </I18nProvider>
       </ThemeProvider>
     </NuqsAdapter>
   );

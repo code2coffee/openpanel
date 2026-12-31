@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/key-value-grid';
 import { Widget } from '@/components/widget';
 import { fancyMinutes } from '@/hooks/use-numer-formatter';
+import { type Locale, useTranslation } from '@/i18n';
 import { cn } from '@/utils/cn';
 
 const TABS = [
@@ -41,7 +42,12 @@ function withVersion(name: string, version: string): string {
   return version ? `${name} ${version}` : name;
 }
 
-function getItems(session: IServiceSession, tab: TabKey): KeyValueItem[] {
+function getItems(
+  session: IServiceSession,
+  tab: TabKey,
+  locale: Locale
+): KeyValueItem[] {
+  const isZh = locale === 'zh-CN';
   const event = sessionAsEvent(session);
   const items: Record<TabKey, KeyValueItem[]> = {
     session: [
@@ -50,11 +56,14 @@ function getItems(session: IServiceSession, tab: TabKey): KeyValueItem[] {
       { name: 'endedAt', value: session.endedAt },
       {
         name: 'duration',
-        value: fancyMinutes(session.duration / MS_PER_SECOND),
+        value: fancyMinutes(session.duration / MS_PER_SECOND, locale),
       },
       { name: 'entryPath', value: session.entryPath },
       { name: 'exitPath', value: session.exitPath },
-      { name: 'bounce', value: session.isBounce ? 'Yes' : 'No' },
+      {
+        name: 'bounce',
+        value: session.isBounce ? (isZh ? '是' : 'Yes') : isZh ? '否' : 'No',
+      },
       { name: 'deviceId', value: session.deviceId },
     ],
     source: [
@@ -88,25 +97,32 @@ function getItems(session: IServiceSession, tab: TabKey): KeyValueItem[] {
 }
 
 export function SessionProperties({ session }: { session: IServiceSession }) {
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const [tab, setTab] = useQueryState(
     'tab',
-    parseAsStringEnum(TABS.map((t) => t.key)).withDefault('session')
+    parseAsStringEnum(TABS.map((item) => item.key)).withDefault('session')
   );
-  const items = getItems(session, tab);
+  const items = getItems(session, tab, locale);
+  const tabLabels: Record<TabKey, string> = {
+    session: isZh ? '会话' : 'Session',
+    source: isZh ? '来源' : 'Source',
+    device: isZh ? '设备' : 'Device',
+  };
 
   return (
     <Widget className="w-full">
       <WidgetHead>
-        <div className="title">Details</div>
+        <div className="title">{t('titles.details')}</div>
         <WidgetButtons>
-          {TABS.map((t) => (
+          {TABS.map((item) => (
             <button
-              className={cn(t.key === tab && 'active')}
-              key={t.key}
-              onClick={() => setTab(t.key)}
+              className={cn(item.key === tab && 'active')}
+              key={item.key}
+              onClick={() => setTab(item.key)}
               type="button"
             >
-              {t.label}
+              {tabLabels[item.key]}
             </button>
           ))}
         </WidgetButtons>

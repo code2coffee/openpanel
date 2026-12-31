@@ -8,6 +8,7 @@ import { XAxis } from './x-axis';
 import { YAxis } from './y-axis';
 import { formatDateInterval } from '@/hooks/use-format-date-interval';
 import { useNumber } from '@/hooks/use-numer-formatter';
+import { useI18n } from '@/i18n';
 
 const MARGIN = { top: 12, right: 12, bottom: 28, left: 40 };
 const STROKE_WIDTH = 2;
@@ -47,9 +48,16 @@ export function OPLineChart<T extends OPLineChartPoint>({
   formatAxisValue,
 }: OPLineChartProps<T>) {
   const number = useNumber();
+  const { localeMeta } = useI18n();
   const formatDateLabel = useCallback(
-    (date: Date) => formatDateInterval({ interval, date, short: true }),
-    [interval]
+    (date: Date) =>
+      formatDateInterval({
+        interval,
+        date,
+        short: true,
+        locale: localeMeta.dateLocale,
+      }),
+    [interval, localeMeta.dateLocale]
   );
   const rows = useCallback(
     (point: T): OPTooltipRow[] =>

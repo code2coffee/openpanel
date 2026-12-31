@@ -1,6 +1,8 @@
 import { Spinner } from '@/components/ui/spinner';
+import { useTranslation } from '@/i18n';
 
-const FullPageLoadingState = ({ title = 'Loading…' }: { title?: string }) => {
+const FullPageLoadingState = ({ title }: { title?: string }) => {
+  const { t } = useTranslation();
   return (
     <div
       aria-busy
@@ -8,7 +10,7 @@ const FullPageLoadingState = ({ title = 'Loading…' }: { title?: string }) => {
     >
       <Spinner aria-hidden size="md" />
       <p className="text-muted-foreground text-sm" role="status">
-        {title}
+        {title ?? t('common.loading')}
       </p>
     </div>
   );

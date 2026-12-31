@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useTranslation } from '@/i18n';
 
 interface ProjectMapperProps {
   fields: FieldArrayWithId<any, 'projectMapper', 'id'>[];
@@ -38,10 +39,14 @@ export function ProjectMapper({
   watch,
   setValue,
 }: ProjectMapperProps) {
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <Label className="mb-0">Project Mapper (Optional)</Label>
+        <Label className="mb-0">
+          {isZh ? '项目映射（可选）' : 'Project Mapper (Optional)'}
+        </Label>
         <Button
           onClick={() => append({ from: '', to: '' })}
           size="sm"
@@ -49,13 +54,14 @@ export function ProjectMapper({
           variant="outline"
         >
           <PlusIcon className="mr-1 h-4 w-4" />
-          Add Mapping
+          {isZh ? '添加映射' : 'Add Mapping'}
         </Button>
       </div>
       {fields.length === 0 && (
         <p className="text-muted-foreground text-sm">
-          Map source project IDs to your OpenPanel projects. If you skip mapping
-          all data will be imported to your current project.
+          {isZh
+            ? '将来源项目 ID 映射到你的 OpenPanel 项目。如果跳过映射，所有数据将导入到当前项目。'
+            : 'Map source project IDs to your OpenPanel projects. If you skip mapping all data will be imported to your current project.'}
         </p>
       )}
 
@@ -66,7 +72,7 @@ export function ProjectMapper({
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex-1">
                   <Label className="text-muted-foreground text-xs">
-                    From (Source Project ID)
+                    {isZh ? '来源（源项目 ID）' : 'From (Source Project ID)'}
                   </Label>
                   <Input
                     placeholder="e.g., abc123"
@@ -77,7 +83,7 @@ export function ProjectMapper({
                 </div>
                 <div className="flex-1">
                   <Label className="text-muted-foreground text-xs">
-                    To (OpenPanel Project)
+                    {isZh ? '目标（OpenPanel 项目）' : 'To (OpenPanel Project)'}
                   </Label>
                   <Select
                     onValueChange={(value) =>
@@ -86,7 +92,9 @@ export function ProjectMapper({
                     value={watch(`projectMapper.${index}.to`)}
                   >
                     <SelectTrigger className="mt-1 w-full" size="sm">
-                      <SelectValue placeholder="Select project" />
+                      <SelectValue
+                        placeholder={t('projectSelector.selectProject')}
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       {projects.slice(0, 10).map((project) => (

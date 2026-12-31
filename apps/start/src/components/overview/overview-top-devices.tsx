@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { SerieIcon } from '../report-chart/common/serie-icon';
 import { Widget, WidgetBody } from '../widget';
-import { OVERVIEW_COLUMNS_NAME } from './overview-constants';
 import OverviewDetailsButton from './overview-details-button';
 import {
   OverviewLineChart,
@@ -19,6 +18,7 @@ import {
 import { useOverviewOptions } from './useOverviewOptions';
 import { useOverviewWidget } from './useOverviewWidget';
 import { useEventQueryFilters } from '@/hooks/use-event-query-filters';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { pushModal } from '@/modals';
 
@@ -36,10 +36,12 @@ export default function OverviewTopDevices({
   const [chartType] = useState<IChartType>('bar');
   const [searchQuery, setSearchQuery] = useState('');
   const isPageFilter = filters.find((filter) => filter.name === 'path');
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const [widget, setWidget, widgets] = useOverviewWidget('tech', {
     device: {
-      title: 'Top devices',
-      btn: 'Devices',
+      title: isZh ? '设备分布' : 'Top devices',
+      btn: isZh ? '设备' : 'Devices',
       chart: {
         options: {
           columns: ['Device', isPageFilter ? 'Views' : 'Sessions'],
@@ -75,8 +77,8 @@ export default function OverviewTopDevices({
       },
     },
     browser: {
-      title: 'Top browser',
-      btn: 'Browser',
+      title: isZh ? '浏览器分布' : 'Top browser',
+      btn: isZh ? '浏览器' : 'Browser',
       chart: {
         options: {
           columns: ['Browser', isPageFilter ? 'Views' : 'Sessions'],
@@ -112,8 +114,8 @@ export default function OverviewTopDevices({
       },
     },
     browser_version: {
-      title: 'Top Browser Version',
-      btn: 'Browser Version',
+      title: isZh ? '浏览器版本' : 'Top Browser Version',
+      btn: isZh ? '浏览器版本' : 'Browser Version',
       chart: {
         options: {
           columns: ['Version', isPageFilter ? 'Views' : 'Sessions'],
@@ -156,7 +158,7 @@ export default function OverviewTopDevices({
       },
     },
     os: {
-      title: 'Top OS',
+      title: isZh ? 'OS 分布' : 'Top OS',
       btn: 'OS',
       chart: {
         options: {
@@ -193,8 +195,8 @@ export default function OverviewTopDevices({
       },
     },
     os_version: {
-      title: 'Top OS version',
-      btn: 'OS Version',
+      title: isZh ? 'OS 版本' : 'Top OS version',
+      btn: isZh ? 'OS 版本' : 'OS Version',
       chart: {
         options: {
           columns: ['Version', isPageFilter ? 'Views' : 'Sessions'],
@@ -237,8 +239,8 @@ export default function OverviewTopDevices({
       },
     },
     brand: {
-      title: 'Top Brands',
-      btn: 'Brands',
+      title: isZh ? '品牌分布' : 'Top Brands',
+      btn: isZh ? '品牌' : 'Brands',
       chart: {
         options: {
           columns: ['Brand', isPageFilter ? 'Views' : 'Sessions'],
@@ -274,8 +276,8 @@ export default function OverviewTopDevices({
       },
     },
     model: {
-      title: 'Top Models',
-      btn: 'Models',
+      title: isZh ? '型号分布' : 'Top Models',
+      btn: isZh ? '型号' : 'Models',
       chart: {
         options: {
           columns: ['Model', isPageFilter ? 'Views' : 'Sessions'],
@@ -374,7 +376,9 @@ export default function OverviewTopDevices({
           className="border-b-0 pb-2"
           onSearchChange={setSearchQuery}
           onTabChange={setWidget}
-          searchPlaceholder={`Search ${widget.btn.toLowerCase()}`}
+          searchPlaceholder={
+            isZh ? `搜索${widget.btn}` : `Search ${widget.btn.toLowerCase()}`
+          }
           searchValue={searchQuery}
           tabs={tabs}
         />
@@ -397,7 +401,7 @@ export default function OverviewTopDevices({
           ) : (
             <OverviewWidgetTableGeneric
               column={{
-                name: OVERVIEW_COLUMNS_NAME[widget.key],
+                name: t(`overview.columns.${widget.key}`),
                 render(item) {
                   return (
                     <div className="row relative min-w-0 items-center gap-2">
@@ -409,7 +413,7 @@ export default function OverviewTopDevices({
                         }}
                         type="button"
                       >
-                        {item.name || 'Not set'}
+                        {item.name || (isZh ? '未设置' : 'Not set')}
                       </button>
                     </div>
                   );

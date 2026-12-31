@@ -1,37 +1,24 @@
 import type { IServiceSession } from '@openpanel/core';
-import { round } from '@openpanel/shared';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Video } from 'lucide-react';
 import { ColumnCreatedAt } from '@/components/column-created-at';
 import { ProjectLink } from '@/components/links';
 import { ProfileAvatar } from '@/components/profiles/profile-avatar';
 import { SerieIcon } from '@/components/report-chart/common/serie-icon';
-import { useNumber } from '@/hooks/use-numer-formatter';
+import { fancyMinutes, useNumber } from '@/hooks/use-numer-formatter';
+import { useTranslation } from '@/i18n';
 import { getProfileName } from '@/utils/getters';
 
-function formatDuration(milliseconds: number): string {
-  const seconds = milliseconds / 1000;
-  if (seconds < 60) {
-    return `${round(seconds, 1)}s`;
-  }
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  if (minutes < 60) {
-    return remainingSeconds > 0
-      ? `${minutes}m ${round(remainingSeconds, 0)}s`
-      : `${minutes}m`;
-  }
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  return `${hours}h ${round(remainingMinutes, 0)}m`;
-}
+const MS_PER_SECOND = 1000;
 
 export function useColumns() {
   const number = useNumber();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const columns: ColumnDef<IServiceSession>[] = [
     {
       accessorKey: 'createdAt',
-      header: 'Started',
+      header: isZh ? '开始时间' : 'Started',
       size: ColumnCreatedAt.size,
       cell: ({ row }) => {
         const item = row.original;
@@ -40,7 +27,7 @@ export function useColumns() {
     },
     {
       accessorKey: 'id',
-      header: 'Session ID',
+      header: isZh ? '会话 ID' : 'Session ID',
       size: 120,
       cell: ({ row }) => {
         const session = row.original;
@@ -56,11 +43,11 @@ export function useColumns() {
             </ProjectLink>
             {session.hasReplay && (
               <ProjectLink
-                aria-label="View replay"
+                aria-label={isZh ? '查看回放' : 'View replay'}
                 className="text-muted-foreground hover:text-foreground"
                 hash="replay"
                 params={{ sessionId: session.id }}
-                title="View replay"
+                title={isZh ? '查看回放' : 'View replay'}
                 to="/sessions/$sessionId"
               >
                 <Video className="size-4" />
@@ -72,7 +59,7 @@ export function useColumns() {
     },
     {
       accessorKey: 'profileId',
-      header: 'Profile',
+      header: t('events.profile'),
       size: 150,
       cell: ({ row }) => {
         const session = row.original;
@@ -101,7 +88,7 @@ export function useColumns() {
     },
     {
       accessorKey: 'entryPath',
-      header: 'Entry Page',
+      header: t('sessions.entryPage'),
       size: 200,
       cell: ({ row }) => {
         const session = row.original;
@@ -114,7 +101,7 @@ export function useColumns() {
     },
     {
       accessorKey: 'exitPath',
-      header: 'Exit Page',
+      header: t('sessions.exitPage'),
       size: 200,
       cell: ({ row }) => {
         const session = row.original;
@@ -129,27 +116,29 @@ export function useColumns() {
     },
     {
       accessorKey: 'duration',
-      header: 'Duration',
+      header: t('sessions.duration'),
       size: 100,
       cell: ({ row }) => {
         const session = row.original;
         return (
-          <div className="font-medium">{formatDuration(session.duration)}</div>
+          <div className="font-medium">
+            {fancyMinutes(session.duration / MS_PER_SECOND, locale)}
+          </div>
         );
       },
     },
     {
       accessorKey: 'isBounce',
-      header: 'Bounce',
+      header: isZh ? '跳出' : 'Bounce',
       size: 80,
       cell: ({ row }) => {
         const session = row.original;
         return (
           <div className="text-center">
             {session.isBounce ? (
-              <span className="text-orange-600">Yes</span>
+              <span className="text-orange-600">{t('common.yes')}</span>
             ) : (
-              <span className="text-green-600">No</span>
+              <span className="text-green-600">{t('common.no')}</span>
             )}
           </div>
         );
@@ -157,11 +146,14 @@ export function useColumns() {
     },
     {
       accessorKey: 'referrerName',
-      header: 'Referrer',
+      header: t('events.referrer'),
       size: 150,
       cell: ({ row }) => {
         const session = row.original;
-        const ref = session.referrerName || session.referrer || 'Direct';
+        const ref =
+          session.referrerName ||
+          session.referrer ||
+          (isZh ? '直接访问' : 'Direct');
         return (
           <div className="flex min-w-0 items-center gap-2">
             <SerieIcon name={ref} />
@@ -172,7 +164,7 @@ export function useColumns() {
     },
     {
       accessorKey: 'country',
-      header: 'Location',
+      header: t('events.location'),
       size: 150,
       cell: ({ row }) => {
         const session = row.original;
@@ -200,7 +192,7 @@ export function useColumns() {
     },
     {
       accessorKey: 'browser',
-      header: 'Browser',
+      header: t('events.browser'),
       size: 120,
       cell: ({ row }) => {
         const session = row.original;
@@ -214,7 +206,7 @@ export function useColumns() {
     },
     {
       accessorKey: 'device',
-      header: 'Device',
+      header: t('events.device'),
       size: 150,
       cell: ({ row }) => {
         const session = row.original;
@@ -235,7 +227,7 @@ export function useColumns() {
     },
     {
       accessorKey: 'screenViewCount',
-      header: 'Page views',
+      header: isZh ? '浏览量' : 'Page views',
       size: 100,
       cell: ({ row }) => {
         const session = row.original;
@@ -248,7 +240,7 @@ export function useColumns() {
     },
     {
       accessorKey: 'eventCount',
-      header: 'Events',
+      header: t('sessions.events'),
       size: 90,
       cell: ({ row }) => {
         const session = row.original;
@@ -259,7 +251,7 @@ export function useColumns() {
     },
     {
       accessorKey: 'revenue',
-      header: 'Revenue',
+      header: isZh ? '收入' : 'Revenue',
       size: 100,
       cell: ({ row }) => {
         const session = row.original;
@@ -274,12 +266,12 @@ export function useColumns() {
     },
     {
       accessorKey: 'deviceId',
-      header: 'Device ID',
+      header: isZh ? '设备 ID' : 'Device ID',
       size: 120,
     },
     {
       accessorKey: 'groups',
-      header: 'Groups',
+      header: t('groups.title'),
       size: 200,
       cell: ({ row }) => {
         const { groups } = row.original;

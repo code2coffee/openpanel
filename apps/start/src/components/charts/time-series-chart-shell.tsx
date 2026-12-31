@@ -28,7 +28,7 @@ import {
 } from './chart-child-passthrough';
 import { ChartProvider, type LineConfig, type Margin } from './chart-context';
 import { isGradientDefComponent, isPatternDefComponent } from './chart-defs';
-import { shortDateFmt } from './chart-formatters';
+import { getShortDateFmt } from './chart-formatters';
 import {
   type ChartPhase,
   type ChartStatus,
@@ -71,6 +71,7 @@ import {
   groupLinesByYAxisId,
 } from './y-axis-scales';
 import { computeYDomainsByAxis } from './y-domain-utils';
+import { useI18n } from '@/i18n';
 
 /**
  * Bleed around the series reveal clip so glyphs centred on the plot edge
@@ -227,11 +228,23 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   xDomainSlotCount,
   tweenYDomainOnXDomainChange = false,
   onPhaseChange,
-  formatDateLabel = shortDateFmt.format,
+  formatDateLabel,
   yDomain,
   yDomains,
   yReversed = false,
 }: TimeSeriesChartInnerProps) {
+  const { localeMeta } = useI18n();
+  const localeDateFormatter = useMemo(
+    () => getShortDateFmt(localeMeta.intlLocale),
+    [localeMeta.intlLocale]
+  );
+  const resolvedFormatDateLabel = useCallback(
+    (date: Date) =>
+      formatDateLabel
+        ? formatDateLabel(date)
+        : localeDateFormatter.format(date),
+    [formatDateLabel, localeDateFormatter]
+  );
   // Unique per instance — shared clipPath ids crop later charts (#226).
   const uniqueClipPathId = `${clipPathId}-${useId().replace(/:/g, '')}`;
   const staticPreview = useStaticChartPreview();
@@ -446,8 +459,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   );
 
   const dateLabels = useMemo(
-    () => visiblePlotData.map((d) => formatDateLabel(xAccessor(d))),
-    [visiblePlotData, xAccessor, formatDateLabel]
+    () => visiblePlotData.map((d) => resolvedFormatDateLabel(xAccessor(d))),
+    [visiblePlotData, xAccessor, resolvedFormatDateLabel]
   );
 
   const canInteract = isLoaded && isChartInteractionPhase(chartPhase);

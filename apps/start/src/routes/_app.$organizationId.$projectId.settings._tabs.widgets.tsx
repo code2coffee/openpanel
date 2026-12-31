@@ -16,6 +16,7 @@ import { Switch } from '@/components/ui/switch';
 import { Widget, WidgetBody, WidgetHead } from '@/components/widget';
 import { useAppContext } from '@/hooks/use-app-context';
 import { useAppParams } from '@/hooks/use-app-params';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 
 export const Route = createFileRoute(
@@ -27,6 +28,8 @@ export const Route = createFileRoute(
 function Component() {
   const { projectId, organizationId } = useAppParams();
   const { dashboardUrl } = useAppContext();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
@@ -45,10 +48,20 @@ function Component() {
         queryClient.invalidateQueries(
           trpc.widget.get.queryFilter({ projectId, type: variables.type })
         );
-        toast.success(variables.enabled ? 'Widget enabled' : 'Widget disabled');
+        toast.success(
+          variables.enabled
+            ? isZh
+              ? '小组件已启用'
+              : 'Widget enabled'
+            : isZh
+              ? '小组件已禁用'
+              : 'Widget disabled'
+        );
       },
       onError: (error) => {
-        toast.error(error.message || 'Failed to update widget');
+        toast.error(
+          error.message || (isZh ? '更新小组件失败' : 'Failed to update widget')
+        );
       },
     })
   );
@@ -60,10 +73,12 @@ function Component() {
         queryClient.invalidateQueries(
           trpc.widget.get.queryFilter({ projectId, type: 'realtime' })
         );
-        toast.success('Widget options updated');
+        toast.success(isZh ? '小组件选项已更新' : 'Widget options updated');
       },
       onError: (error) => {
-        toast.error(error.message || 'Failed to update options');
+        toast.error(
+          error.message || (isZh ? '更新选项失败' : 'Failed to update options')
+        );
       },
     })
   );
@@ -137,6 +152,8 @@ function RealtimeWidgetSection({
   onToggle,
   onUpdateOptions,
 }: RealtimeWidgetSectionProps) {
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const isEnabled = widget?.public ?? false;
   const widgetUrl =
     isEnabled && widget?.id
@@ -178,11 +195,13 @@ function RealtimeWidgetSection({
     <Widget className="w-full max-w-screen-md">
       <WidgetHead className="row items-center justify-between gap-6">
         <div className="space-y-2">
-          <span className="title">Realtime Widget</span>
+          <span className="title">
+            {isZh ? '实时小组件' : 'Realtime Widget'}
+          </span>
           <p className="text-muted-foreground">
-            Embed a realtime visitor counter widget on your website. The widget
-            shows live visitor count, activity histogram, top countries,
-            referrers and paths.
+            {isZh
+              ? '在你的网站中嵌入实时访客计数小组件，展示实时在线人数、活跃柱状图以及热门国家/地区、引荐来源与路径。'
+              : 'Embed a realtime visitor counter widget on your website. The widget shows live visitor count, activity histogram, top countries, referrers and paths.'}
           </p>
         </div>
         <Switch
@@ -194,11 +213,13 @@ function RealtimeWidgetSection({
       {isEnabled && (
         <WidgetBody className="space-y-6">
           <div className="space-y-4">
-            <h3 className="font-medium text-sm">Widget Options</h3>
+            <h3 className="font-medium text-sm">
+              {isZh ? '小组件选项' : 'Widget Options'}
+            </h3>
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Label className="text-sm" htmlFor="referrers">
-                  Show Referrers
+                  {isZh ? '显示引荐来源' : 'Show Referrers'}
                 </Label>
                 <Switch
                   checked={options.referrers}
@@ -211,7 +232,7 @@ function RealtimeWidgetSection({
               </div>
               <div className="flex items-center justify-between">
                 <Label className="text-sm" htmlFor="countries">
-                  Show Countries
+                  {isZh ? '显示国家/地区' : 'Show Countries'}
                 </Label>
                 <Switch
                   checked={options.countries}
@@ -224,7 +245,7 @@ function RealtimeWidgetSection({
               </div>
               <div className="flex items-center justify-between">
                 <Label className="text-sm" htmlFor="paths">
-                  Show Paths
+                  {isZh ? '显示路径' : 'Show Paths'}
                 </Label>
                 <Switch
                   checked={options.paths}
@@ -238,32 +259,38 @@ function RealtimeWidgetSection({
             </div>
           </div>
           <div className="space-y-2">
-            <h3 className="font-medium text-sm">Widget URL</h3>
+            <h3 className="font-medium text-sm">
+              {isZh ? '小组件 URL' : 'Widget URL'}
+            </h3>
             <CopyInput className="w-full" label="" value={widgetUrl!} />
             <p className="text-muted-foreground text-xs">
-              Direct link to the widget. You can open this in a new tab or embed
-              it.
+              {isZh
+                ? '小组件的直连地址，可在新标签页打开或嵌入使用。'
+                : 'Direct link to the widget. You can open this in a new tab or embed it.'}
             </p>
           </div>
 
           <div className="space-y-2">
-            <h3 className="font-medium text-sm">Embed Code</h3>
+            <h3 className="font-medium text-sm">
+              {isZh ? '嵌入代码' : 'Embed Code'}
+            </h3>
             <Syntax code={embedCode!} language="bash" />
             <p className="text-muted-foreground text-xs">
-              Copy this code and paste it into your website HTML where you want
-              the widget to appear.
+              {isZh
+                ? '复制此代码并粘贴到网站 HTML 中需要展示小组件的位置。'
+                : 'Copy this code and paste it into your website HTML where you want the widget to appear.'}
             </p>
           </div>
 
           <div className="space-y-2">
-            <h3 className="font-medium text-sm">Preview</h3>
+            <h3 className="font-medium text-sm">{t('common.preview')}</h3>
             <div className="overflow-hidden rounded-lg border">
               <iframe
                 className="border-0"
                 height="600"
                 key={widgetChecksum}
                 src={`${widgetUrl}&checksum=${widgetChecksum}`}
-                title="Realtime Widget Preview"
+                title={isZh ? '实时小组件预览' : 'Realtime Widget Preview'}
                 width="100%"
               />
             </div>
@@ -276,7 +303,7 @@ function RealtimeWidgetSection({
                 size="sm"
                 variant="outline"
               >
-                Open in new tab
+                {isZh ? '在新标签页打开' : 'Open in new tab'}
               </Button>
             </div>
           </div>
@@ -302,6 +329,8 @@ function CounterWidgetSection({
   isToggling,
   onToggle,
 }: CounterWidgetSectionProps) {
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const isEnabled = widget?.public ?? false;
   const counterUrl =
     isEnabled && widget?.id
@@ -315,10 +344,11 @@ function CounterWidgetSection({
     <Widget className="w-full max-w-screen-md">
       <WidgetHead className="row items-center justify-between gap-6">
         <div className="space-y-2">
-          <span className="title">Counter Widget</span>
+          <span className="title">{isZh ? '计数徽章' : 'Counter Widget'}</span>
           <p className="text-muted-foreground">
-            A compact live visitor counter badge you can embed anywhere. Shows
-            the current number of unique visitors with a live indicator.
+            {isZh
+              ? '可嵌入任意位置的紧凑型实时访客计数徽章，展示当前在线独立访客数及实时状态指示。'
+              : 'A compact live visitor counter badge you can embed anywhere. Shows the current number of unique visitors with a live indicator.'}
           </p>
         </div>
         <Switch
@@ -330,30 +360,37 @@ function CounterWidgetSection({
       {isEnabled && counterUrl && (
         <WidgetBody className="space-y-6">
           <div className="space-y-2">
-            <h3 className="font-medium text-sm">Widget URL</h3>
+            <h3 className="font-medium text-sm">
+              {isZh ? '小组件 URL' : 'Widget URL'}
+            </h3>
             <CopyInput className="w-full" label="" value={counterUrl} />
             <p className="text-muted-foreground text-xs">
-              Direct link to the counter widget.
+              {isZh
+                ? '计数小组件的直连地址。'
+                : 'Direct link to the counter widget.'}
             </p>
           </div>
 
           <div className="space-y-2">
-            <h3 className="font-medium text-sm">Embed Code</h3>
+            <h3 className="font-medium text-sm">
+              {isZh ? '嵌入代码' : 'Embed Code'}
+            </h3>
             <Syntax code={counterEmbedCode!} language="bash" />
             <p className="text-muted-foreground text-xs">
-              Copy this code and paste it into your website HTML where you want
-              the counter to appear.
+              {isZh
+                ? '复制此代码并粘贴到网站 HTML 中需要展示计数徽章的位置。'
+                : 'Copy this code and paste it into your website HTML where you want the counter to appear.'}
             </p>
           </div>
 
           <div className="space-y-2">
-            <h3 className="font-medium text-sm">Preview</h3>
+            <h3 className="font-medium text-sm">{t('common.preview')}</h3>
             <div className="rounded-lg border bg-muted/30 p-4">
               <iframe
                 className="border-0"
                 height="32"
                 src={counterUrl}
-                title="Counter Widget Preview"
+                title={isZh ? '计数小组件预览' : 'Counter Widget Preview'}
               />
             </div>
             <div className="flex gap-2">
@@ -365,7 +402,7 @@ function CounterWidgetSection({
                 size="sm"
                 variant="outline"
               >
-                Open in new tab
+                {isZh ? '在新标签页打开' : 'Open in new tab'}
               </Button>
             </div>
           </div>
@@ -384,6 +421,8 @@ interface BadgeWidgetSectionProps {
 }
 
 function BadgeWidgetSection({ widget, dashboardUrl }: BadgeWidgetSectionProps) {
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const isEnabled = widget?.public ?? false;
   const badgeUrl =
     isEnabled && widget?.id
@@ -403,33 +442,41 @@ function BadgeWidgetSection({ widget, dashboardUrl }: BadgeWidgetSectionProps) {
     <Widget className="w-full max-w-screen-md">
       <WidgetHead className="row items-center justify-between gap-6">
         <div className="space-y-2">
-          <span className="title">Analytics Badge</span>
+          <span className="title">{isZh ? '分析徽章' : 'Analytics Badge'}</span>
           <p className="text-muted-foreground">
-            A Product Hunt-style badge showing your 30-day unique visitor count.
-            Perfect for showcasing your analytics powered by OpenPanel.
+            {isZh
+              ? 'Product Hunt 风格的徽章，展示近 30 天独立访客数，适合展示基于 OpenPanel 的分析数据。'
+              : 'A Product Hunt-style badge showing your 30-day unique visitor count. Perfect for showcasing your analytics powered by OpenPanel.'}
           </p>
         </div>
       </WidgetHead>
       <WidgetBody className="space-y-6">
         <div className="space-y-2">
-          <h3 className="font-medium text-sm">Widget URL</h3>
+          <h3 className="font-medium text-sm">
+            {isZh ? '小组件 URL' : 'Widget URL'}
+          </h3>
           <CopyInput className="w-full" label="" value={badgeUrl} />
           <p className="text-muted-foreground text-xs">
-            Direct link to the analytics badge widget.
+            {isZh
+              ? '分析徽章小组件的直连地址。'
+              : 'Direct link to the analytics badge widget.'}
           </p>
         </div>
 
         <div className="space-y-2">
-          <h3 className="font-medium text-sm">Embed Code</h3>
+          <h3 className="font-medium text-sm">
+            {isZh ? '嵌入代码' : 'Embed Code'}
+          </h3>
           <Syntax code={badgeEmbedCode!} language="bash" />
           <p className="text-muted-foreground text-xs">
-            Copy this code and paste it into your website HTML where you want
-            the badge to appear.
+            {isZh
+              ? '复制此代码并粘贴到网站 HTML 中需要展示徽章的位置。'
+              : 'Copy this code and paste it into your website HTML where you want the badge to appear.'}
           </p>
         </div>
 
         <div className="space-y-2">
-          <h3 className="font-medium text-sm">Preview</h3>
+          <h3 className="font-medium text-sm">{t('common.preview')}</h3>
           <div className="rounded-lg border bg-muted/30 p-4">
             <a
               href="https://openpanel.dev"
@@ -445,7 +492,7 @@ function BadgeWidgetSection({ widget, dashboardUrl }: BadgeWidgetSectionProps) {
                 className="pointer-events-none border-0"
                 height="48"
                 src={badgeUrl}
-                title="Analytics Badge Preview"
+                title={isZh ? '分析徽章预览' : 'Analytics Badge Preview'}
                 width="250"
               />
             </a>
@@ -459,7 +506,7 @@ function BadgeWidgetSection({ widget, dashboardUrl }: BadgeWidgetSectionProps) {
               size="sm"
               variant="outline"
             >
-              Open in new tab
+              {isZh ? '在新标签页打开' : 'Open in new tab'}
             </Button>
           </div>
         </div>

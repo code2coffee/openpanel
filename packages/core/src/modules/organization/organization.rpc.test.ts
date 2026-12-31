@@ -51,6 +51,90 @@ test('update rejects an unauthenticated caller before touching an organization',
   ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
+test('update enforces organization admin authorization and passes defaultLocale through', async () => {
+  const { TRPCForbiddenError } = await import('../../rpc/errors');
+  const { stubHttpCtx: stub } = await import('../../../test/rpc-fixtures');
+  let called = false;
+  const nonAdminServices = {
+    auth: {
+      getOrganizationAccess: async () => ({ role: 'member' }),
+      requireOrganizationAdmin: async () => {
+        throw new TRPCForbiddenError('Admin required');
+      },
+      requireProjectAccess: async () => {
+        throw new TRPCForbiddenError('No access');
+      },
+    },
+    organization: {
+      update: async () => {
+        called = true;
+        return null;
+      },
+    },
+  };
+  const { ctx: memberCtx } = stub({ services: nonAdminServices as never });
+  const memberTrpcCtx = await makeTrpcContext(memberCtx, new Headers(), {
+    cookieOptions: COOKIE_OPTIONS,
+  });
+  const memberCaller = organizationRouter.createCaller(memberTrpcCtx);
+  await expect(
+    memberCaller.update({
+      id: 'org_1',
+      name: 'Acme',
+      timezone: 'UTC',
+      defaultLocale: 'zh-CN',
+    })
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  expect(called).toBe(false);
+
+  const updates: unknown[] = [];
+  const adminServices = {
+    auth: {
+      getOrganizationAccess: async () => ({ role: 'admin' }),
+      requireOrganizationAdmin: async () => undefined,
+      requireProjectAccess: async () => ({ level: 'write' }),
+    },
+    organization: {
+      update: async (input: unknown) => {
+        updates.push(input);
+        return {
+          id: 'org_1',
+          name: 'Acme',
+          timezone: 'UTC',
+          defaultLocale: 'zh-CN',
+        };
+      },
+    },
+  };
+  const { ctx: adminCtx } = stub({ services: adminServices as never });
+  const adminTrpcCtx = await makeTrpcContext(adminCtx, new Headers(), {
+    cookieOptions: COOKIE_OPTIONS,
+  });
+  const adminCaller = organizationRouter.createCaller(adminTrpcCtx);
+  await adminCaller.update({
+    id: 'org_1',
+    name: 'Acme',
+    timezone: 'UTC',
+    defaultLocale: 'zh-CN',
+  });
+  await adminCaller.update({
+    id: 'org_1',
+    name: 'Acme',
+    timezone: 'UTC',
+    defaultLocale: null,
+  });
+  await adminCaller.update({
+    id: 'org_1',
+    name: 'Acme',
+    timezone: 'UTC',
+  });
+  expect(updates).toEqual([
+    { id: 'org_1', name: 'Acme', timezone: 'UTC', defaultLocale: 'zh-CN' },
+    { id: 'org_1', name: 'Acme', timezone: 'UTC', defaultLocale: null },
+    { id: 'org_1', name: 'Acme', timezone: 'UTC' },
+  ]);
+});
+
 test('delete rejects an unauthenticated caller before scheduling deletion', async () => {
   const caller = await anonCaller();
   await expect(

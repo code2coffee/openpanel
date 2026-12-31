@@ -3,9 +3,10 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useChart, useChartStable } from './chart-context';
-import { shortDateFmt } from './chart-formatters';
+import { getShortDateFmt, shortDateFmt } from './chart-formatters';
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from './chart-phase';
 import { LINE_LOADING_PULSE_EASE } from './line-loading-timing';
+import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 const X_AXIS_POSITION_TWEEN_MS = DEFAULT_Y_DOMAIN_TWEEN_MS;
@@ -171,7 +172,8 @@ function dedupeIndicesByLabel(
   indices: number[],
   data: Record<string, unknown>[],
   dateLabels: string[],
-  xAccessor: (d: Record<string, unknown>) => Date
+  xAccessor: (d: Record<string, unknown>) => Date,
+  formatter: Intl.DateTimeFormat = shortDateFmt
 ): number[] {
   const seenLabels = new Set<string>();
   const deduped: number[] = [];
@@ -181,7 +183,7 @@ function dedupeIndicesByLabel(
     if (!point) {
       continue;
     }
-    const label = dateLabels[index] ?? shortDateFmt.format(xAccessor(point));
+    const label = dateLabels[index] ?? formatter.format(xAccessor(point));
     if (seenLabels.has(label)) {
       continue;
     }
@@ -318,6 +320,7 @@ export function selectEvenlySpacedIndices(
   options?: {
     data?: Record<string, unknown>[];
     dateLabels?: string[];
+    formatter?: Intl.DateTimeFormat;
     xAccessor?: (d: Record<string, unknown>) => Date;
     resolveXPx?: (index: number) => number;
   }
@@ -349,7 +352,8 @@ export function selectEvenlySpacedIndices(
               rawIndices,
               options.data,
               options.dateLabels,
-              options.xAccessor
+              options.xAccessor,
+              options.formatter
             )
           : rawIndices;
 
@@ -381,6 +385,7 @@ export function selectEvenlySpacedIndices(
 function buildDataAlignedTicks({
   data,
   dateLabels,
+  formatter = shortDateFmt,
   marginLeft,
   targetTickCount,
   xAccessor,
@@ -388,6 +393,7 @@ function buildDataAlignedTicks({
 }: {
   data: Record<string, unknown>[];
   dateLabels: string[];
+  formatter?: Intl.DateTimeFormat;
   marginLeft: number;
   targetTickCount: number;
   xAccessor: (d: Record<string, unknown>) => Date;
@@ -407,6 +413,7 @@ function buildDataAlignedTicks({
   for (const index of selectEvenlySpacedIndices(data.length, targetTickCount, {
     data,
     dateLabels,
+    formatter,
     resolveXPx,
     xAccessor,
   })) {
@@ -415,7 +422,7 @@ function buildDataAlignedTicks({
       continue;
     }
     const date = xAccessor(point);
-    const label = dateLabels[index] ?? shortDateFmt.format(date);
+    const label = dateLabels[index] ?? formatter.format(date);
     if (seenLabels.has(label)) {
       continue;
     }
@@ -431,10 +438,12 @@ function buildDataAlignedTicks({
 }
 
 function buildDomainTicks({
+  formatter = shortDateFmt,
   marginLeft,
   numTicks,
   xScale,
 }: {
+  formatter?: Intl.DateTimeFormat;
   marginLeft: number;
   numTicks: number;
   xScale: {
@@ -460,7 +469,7 @@ function buildDomainTicks({
   for (let i = 0; i < tickCount; i++) {
     const t = i / (tickCount - 1);
     const date = new Date(startTime + t * timeRange);
-    const label = shortDateFmt.format(date);
+    const label = formatter.format(date);
     if (seenLabels.has(label)) {
       continue;
     }
@@ -501,7 +510,8 @@ function appendProjectionTailTicks(
     (date: Date): number | undefined;
   },
   marginLeft: number,
-  maxExtraTicks: number
+  maxExtraTicks: number,
+  formatter: Intl.DateTimeFormat = shortDateFmt
 ): AxisTick[] {
   if (data.length === 0 || maxExtraTicks <= 0) {
     return ticks;
@@ -528,7 +538,7 @@ function appendProjectionTailTicks(
     const date = new Date(
       startTime + (i / (extraCount + 1)) * (endTime - startTime)
     );
-    const label = shortDateFmt.format(date);
+    const label = formatter.format(date);
     if (seenLabels.has(label)) {
       continue;
     }
@@ -540,7 +550,7 @@ function appendProjectionTailTicks(
     });
   }
 
-  const endLabel = shortDateFmt.format(domainEnd);
+  const endLabel = formatter.format(domainEnd);
   if (!seenLabels.has(endLabel)) {
     extras.push({
       date: domainEnd,
@@ -580,6 +590,11 @@ const XAxisInner = memo(function XAxisInner({
 }: XAxisProps & { container: HTMLDivElement }) {
   const { xScale, margin, tooltipData, data, xAccessor, dateLabels, xDomain } =
     useChart();
+  const { localeMeta } = useI18n();
+  const dateFormatter = useMemo(
+    () => getShortDateFmt(localeMeta.intlLocale),
+    [localeMeta.intlLocale]
+  );
 
   const labelsToShow = useMemo(() => {
     const projectionExtendsScale =
@@ -587,6 +602,7 @@ const XAxisInner = memo(function XAxisInner({
 
     if (tickMode === 'domain') {
       return buildDomainTicks({
+        formatter: dateFormatter,
         marginLeft: margin.left,
         numTicks,
         xScale,
@@ -596,6 +612,7 @@ const XAxisInner = memo(function XAxisInner({
     // No brush: evenly spaced ticks across the full domain (data + projection).
     if (projectionExtendsScale && xDomain == null) {
       return buildDomainTicks({
+        formatter: dateFormatter,
         marginLeft: margin.left,
         numTicks,
         xScale,
@@ -605,6 +622,7 @@ const XAxisInner = memo(function XAxisInner({
     const dataTicks = buildDataAlignedTicks({
       data,
       dateLabels,
+      formatter: dateFormatter,
       marginLeft: margin.left,
       targetTickCount: numTicks,
       xAccessor,
@@ -619,12 +637,14 @@ const XAxisInner = memo(function XAxisInner({
         xAccessor,
         xScale,
         margin.left,
-        Math.max(1, numTicks - dataTicks.length + 1)
+        Math.max(1, numTicks - dataTicks.length + 1),
+        dateFormatter
       );
     }
 
     return dataTicks;
   }, [
+    dateFormatter,
     tickMode,
     xDomain,
     data,
@@ -640,7 +660,7 @@ const XAxisInner = memo(function XAxisInner({
   const hoveredLabel =
     isHovering && tooltipData
       ? (dateLabels[tooltipData.index] ??
-        shortDateFmt.format(xAccessor(tooltipData.point)))
+        dateFormatter.format(xAccessor(tooltipData.point)))
       : null;
 
   return createPortal(

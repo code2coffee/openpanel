@@ -28,6 +28,7 @@ import { AnimatedSearchInput } from '@/components/ui/data-table/data-table-toolb
 import { TableButtons } from '@/components/ui/table';
 import { ToolbarSelect } from '@/components/ui/toolbar-select';
 import { useRangePageContext } from '@/hooks/use-page-context-helpers';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { cn } from '@/utils/cn';
 import { createProjectTitle, PAGE_TITLES } from '@/utils/title';
@@ -101,6 +102,8 @@ function getModuleDisplayName(moduleKey: string): string {
 
 function Component() {
   const { projectId } = Route.useParams();
+  const { locale } = useTranslation();
+  const isZh = locale === 'zh-CN';
   useRangePageContext('insights');
   const trpc = useTRPC();
   const { data: insights, isLoading } = useQuery(
@@ -307,7 +310,7 @@ function Component() {
   if (isLoading) {
     return (
       <PageContainer>
-        <PageHeader className="mb-8" title="Insights" />
+        <PageHeader className="mb-8" title={isZh ? '洞察' : 'Insights'} />
         <div className="space-y-8">
           {Array.from({ length: 3 }, (_, i) => `section-${i}`).map((key) => (
             <div className="space-y-4" key={key}>
@@ -351,41 +354,84 @@ function Component() {
     <PageContainer>
       <PageHeader
         className="mb-8"
-        description="Discover trends and changes in your analytics"
-        title="Insights"
+        description={
+          isZh
+            ? '发现分析数据中的趋势与变化'
+            : 'Discover trends and changes in your analytics'
+        }
+        title={isZh ? '洞察' : 'Insights'}
       />
       <TableButtons className="mb-8">
         <AnimatedSearchInput
           onChange={(value) => setSearch(value || null)}
-          placeholder="Search insights"
+          placeholder={isZh ? '搜索洞察' : 'Search insights'}
           value={search ?? ''}
         />
         <ToolbarSelect
           icon={CalendarRangeIcon}
-          label="Time window"
+          label={isZh ? '时间窗口' : 'Time window'}
           onChange={setWindowKindFilter}
-          options={WINDOW_OPTIONS}
+          options={
+            isZh
+              ? [
+                  { value: 'all', label: '全部窗口' },
+                  { value: 'yesterday', label: '昨天' },
+                  { value: 'rolling_7d', label: '7 天' },
+                  { value: 'rolling_30d', label: '30 天' },
+                ]
+              : WINDOW_OPTIONS
+          }
           value={windowKindFilter ?? 'all'}
         />
         <ToolbarSelect
           icon={GaugeIcon}
-          label="Severity"
+          label={isZh ? '严重程度' : 'Severity'}
           onChange={setSeverityFilter}
-          options={SEVERITY_OPTIONS}
+          options={
+            isZh
+              ? [
+                  { value: 'all', label: '全部级别' },
+                  { value: 'severe', label: '严重' },
+                  { value: 'moderate', label: '中等' },
+                  { value: 'low', label: '较低' },
+                  { value: 'none', label: '无' },
+                ]
+              : SEVERITY_OPTIONS
+          }
           value={severityFilter ?? 'all'}
         />
         <ToolbarSelect
           icon={ArrowUpDownIcon}
-          label="Direction"
+          label={isZh ? '趋势方向' : 'Direction'}
           onChange={setDirectionFilter}
-          options={DIRECTION_OPTIONS}
+          options={
+            isZh
+              ? [
+                  { value: 'all', label: '全部方向' },
+                  { value: 'up', label: '上升' },
+                  { value: 'down', label: '下降' },
+                  { value: 'flat', label: '平稳' },
+                ]
+              : DIRECTION_OPTIONS
+          }
           value={directionFilter ?? 'all'}
         />
         <ToolbarSelect
           icon={ArrowDownWideNarrowIcon}
-          label="Sort by"
+          label={isZh ? '排序方式' : 'Sort by'}
           onChange={setSortBy}
-          options={SORT_OPTIONS}
+          options={
+            isZh
+              ? [
+                  { value: 'relevance', label: '相关性 (AI)' },
+                  { value: 'impact-desc', label: '影响度（高 → 低）' },
+                  { value: 'impact-asc', label: '影响度（低 → 高）' },
+                  { value: 'severity-desc', label: '严重度（高 → 低）' },
+                  { value: 'severity-asc', label: '严重度（低 → 高）' },
+                  { value: 'recent', label: '最新' },
+                ]
+              : SORT_OPTIONS
+          }
           value={sortBy ?? 'relevance'}
         />
       </TableButtons>

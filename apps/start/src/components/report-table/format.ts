@@ -1,12 +1,14 @@
 import { useCallback } from 'react';
 import type { ReportCellFormat } from './columns';
 import { fancyMinutes, useNumber } from '@/hooks/use-numer-formatter';
+import { useTranslation } from '@/i18n';
 
 const EMPTY_CELL = '–';
 
 /** One formatter for every table cell, so numbers read the same as in tooltips and metric cards. */
 export function useCellFormatter() {
   const number = useNumber();
+  const { locale } = useTranslation();
   return useCallback(
     (
       value: number | string | null | undefined,
@@ -24,14 +26,14 @@ export function useCellFormatter() {
         case 'currency':
           return number.currency(value / 100);
         case 'minutes':
-          return fancyMinutes(value);
+          return fancyMinutes(value, locale);
         case 'text':
           return String(value);
         default:
           return number.format(value);
       }
     },
-    [number]
+    [locale, number]
   );
 }
 

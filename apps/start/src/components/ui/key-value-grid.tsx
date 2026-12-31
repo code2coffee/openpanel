@@ -4,6 +4,7 @@ import { CopyIcon } from 'lucide-react';
 import { SerieIcon } from '../report-chart/common/serie-icon';
 import { EmptyState } from '@/components/empty-state';
 import { fancyMinutes } from '@/hooks/use-numer-formatter';
+import { useTranslation } from '@/i18n';
 import { countries } from '@/translations/countries';
 import { camelCaseToWords } from '@/utils/casing';
 import { clipboard } from '@/utils/clipboard';
@@ -179,12 +180,15 @@ export function FieldValue({
   value: any;
   event?: IServiceEvent;
 }) {
+  const { locale, localeMeta } = useTranslation();
   if (!value) {
     return null;
   }
 
   if (value instanceof Date) {
-    return isToday(value) ? formatTime(value) : formatDateTime(value);
+    return isToday(value)
+      ? formatTime(value, localeMeta.intlLocale)
+      : formatDateTime(value, localeMeta.intlLocale);
   }
 
   if (event) {
@@ -241,7 +245,7 @@ export function FieldValue({
         return (
           <div className="text-right">
             <span className="text-muted-foreground">({value}ms)</span>{' '}
-            {fancyMinutes(value / 1000)}
+            {fancyMinutes(value / 1000, locale)}
           </div>
         );
     }

@@ -8,6 +8,7 @@ import {
 import { PageHeader } from '@/components/page-header';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePageTabs } from '@/hooks/use-page-tabs';
+import { useTranslation } from '@/i18n';
 import { createOrganizationTitle, PAGE_TITLES } from '@/utils/title';
 
 export const Route = createFileRoute('/_app/$organizationId/members/_tabs')({
@@ -38,9 +39,11 @@ export const Route = createFileRoute('/_app/$organizationId/members/_tabs')({
 
 function Component() {
   const router = useRouter();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const { activeTab, tabs } = usePageTabs([
-    { id: 'members', label: 'Members' },
-    { id: 'invitations', label: 'Invitations' },
+    { id: 'members', label: t('sidebar.members') },
+    { id: 'invitations', label: t('settings.tabs.invites') },
   ]);
 
   const handleTabChange = (tabId: string) => {
@@ -52,7 +55,12 @@ function Component() {
 
   return (
     <div className="container p-8">
-      <PageHeader description="Manage your members here" title="Members" />
+      <PageHeader
+        description={
+          isZh ? '在此管理工作区成员与邀请' : 'Manage your members here'
+        }
+        title={t('sidebar.members')}
+      />
 
       <Tabs
         className="mt-2 mb-8"

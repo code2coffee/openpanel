@@ -1,22 +1,24 @@
 import type { IInterval } from '@openpanel/core/modules/report/report.constants';
 import { getISOWeek } from 'date-fns';
+import { useI18n } from '@/i18n';
 
 export function formatDateInterval(options: {
   interval: IInterval;
   date: Date;
   short: boolean;
+  locale?: string;
 }): string {
-  const { interval, date, short } = options;
+  const { interval, date, short, locale = 'en-GB' } = options;
   try {
     if (interval === 'hour' || interval === 'minute') {
       if (short) {
-        return new Intl.DateTimeFormat('en-GB', {
+        return new Intl.DateTimeFormat(locale, {
           hour: '2-digit',
           minute: '2-digit',
           hour12: false,
         }).format(date);
       }
-      return new Intl.DateTimeFormat('en-GB', {
+      return new Intl.DateTimeFormat(locale, {
         month: '2-digit',
         day: '2-digit',
         hour: '2-digit',
@@ -26,14 +28,16 @@ export function formatDateInterval(options: {
     }
 
     if (interval === 'month') {
-      return new Intl.DateTimeFormat('en-GB', { month: 'short' }).format(date);
+      return new Intl.DateTimeFormat(locale, { month: 'short' }).format(date);
     }
 
     if (interval === 'week') {
       if (short) {
-        return `W${getISOWeek(date)}`;
+        return locale.startsWith('zh')
+          ? `第${getISOWeek(date)}周`
+          : `W${getISOWeek(date)}`;
       }
-      return new Intl.DateTimeFormat('en-GB', {
+      return new Intl.DateTimeFormat(locale, {
         weekday: 'short',
         day: '2-digit',
         month: '2-digit',
@@ -42,12 +46,12 @@ export function formatDateInterval(options: {
 
     if (interval === 'day') {
       if (short) {
-        return new Intl.DateTimeFormat('en-GB', {
+        return new Intl.DateTimeFormat(locale, {
           day: 'numeric',
           month: 'short',
         }).format(date);
       }
-      return new Intl.DateTimeFormat('en-GB', {
+      return new Intl.DateTimeFormat(locale, {
         weekday: 'short',
         day: '2-digit',
         month: '2-digit',
@@ -64,9 +68,11 @@ export function useFormatDateInterval(options: {
   interval: IInterval;
   short: boolean;
 }) {
+  const { localeMeta } = useI18n();
   return (date: Date | string) =>
     formatDateInterval({
       ...options,
+      locale: localeMeta.dateLocale,
       date: typeof date === 'string' ? new Date(date) : date,
     });
 }

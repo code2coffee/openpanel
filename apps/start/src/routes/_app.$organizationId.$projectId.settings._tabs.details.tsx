@@ -4,6 +4,7 @@ import FullPageLoadingState from '@/components/full-page-loading-state';
 import DeleteProject from '@/components/settings/delete-project';
 import EditProjectDetails from '@/components/settings/edit-project-details';
 import { useAppParams } from '@/hooks/use-app-params';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 
 export const Route = createFileRoute(
@@ -15,6 +16,7 @@ export const Route = createFileRoute(
 function Component() {
   const { projectId } = useAppParams();
   const trpc = useTRPC();
+  const { t } = useTranslation();
   const query = useQuery(
     trpc.project.getProjectWithClients.queryOptions({ projectId })
   );
@@ -24,7 +26,7 @@ function Component() {
   }
 
   if (!query.data) {
-    return <div>Project not found</div>;
+    return <div>{t('language.projectNotFound')}</div>;
   }
 
   return (

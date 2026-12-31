@@ -16,6 +16,7 @@ import {
 } from '@/components/charts/op-tooltip';
 import { YAxis } from '@/components/charts/y-axis';
 import { fancyMinutes, useNumber } from '@/hooks/use-numer-formatter';
+import { useTranslation } from '@/i18n';
 import type { RouterOutputs } from '@/trpc/client';
 import { getChartColor } from '@/utils/theme';
 
@@ -124,6 +125,7 @@ function BreakdownBars({
   visibleBreakdowns: Funnel[];
 }) {
   const number = useNumber();
+  const { locale } = useTranslation();
   const chrome = useChartChrome();
   const breakdowns = useMemo(
     () =>
@@ -172,7 +174,7 @@ function BreakdownBars({
             : [
                 {
                   label: 'Time to convert',
-                  value: fancyMinutes(step.timeToConvert),
+                  value: fancyMinutes(step.timeToConvert, locale),
                 },
               ]),
         ],

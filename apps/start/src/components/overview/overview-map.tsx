@@ -4,6 +4,7 @@ import WorldMap from 'react-svg-worldmap';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import { useOverviewOptions } from './useOverviewOptions';
 import { useEventQueryFilters } from '@/hooks/use-event-query-filters';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 
 interface OverviewMapProps {
@@ -12,6 +13,8 @@ interface OverviewMapProps {
 }
 
 export function OverviewMap({ projectId, shareId }: OverviewMapProps) {
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const { range, startDate, endDate } = useOverviewOptions();
   const [filters, setFilter] = useEventQueryFilters();
   const trpc = useTRPC();
@@ -49,7 +52,9 @@ export function OverviewMap({ projectId, shareId }: OverviewMapProps) {
   if (query.isLoading) {
     return (
       <div className="flex h-full w-full items-center justify-center">
-        <div className="text-muted-foreground">Loading map...</div>
+        <div className="text-muted-foreground">
+          {isZh ? '地图加载中...' : 'Loading map...'}
+        </div>
       </div>
     );
   }
@@ -57,7 +62,9 @@ export function OverviewMap({ projectId, shareId }: OverviewMapProps) {
   if (query.isError) {
     return (
       <div className="flex h-full w-full items-center justify-center">
-        <div className="text-muted-foreground">Error loading map</div>
+        <div className="text-muted-foreground">
+          {isZh ? '地图加载失败' : 'Error loading map'}
+        </div>
       </div>
     );
   }
@@ -65,7 +72,7 @@ export function OverviewMap({ projectId, shareId }: OverviewMapProps) {
   if (!query.data || mapData.length === 0) {
     return (
       <div className="flex h-full w-full items-center justify-center">
-        <div className="text-muted-foreground">No data available</div>
+        <div className="text-muted-foreground">{t('common.noData')}</div>
       </div>
     );
   }

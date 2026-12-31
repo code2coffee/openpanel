@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Widget, WidgetBody, WidgetHead } from '@/components/widget';
+import { useTranslation } from '@/i18n';
 import { handleError, useTRPC } from '@/integrations/trpc/react';
 import { pushModal } from '@/modals';
 
@@ -17,6 +18,7 @@ interface Props {
 export default function DeleteOrganization({ organization }: Props) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const { data: myAccess } = useQuery(
     trpc.organization.myAccess.queryOptions({
       organizationId: organization.id,
@@ -27,7 +29,7 @@ export default function DeleteOrganization({ organization }: Props) {
     trpc.organization.cancelDeletion.mutationOptions({
       onError: handleError,
       onSuccess: () => {
-        toast.success('Organization deletion cancelled');
+        toast.success(t('language.deletionCancelledToast'));
         queryClient.invalidateQueries(
           trpc.organization.get.queryFilter({
             organizationId: organization.id,
@@ -49,34 +51,28 @@ export default function DeleteOrganization({ organization }: Props) {
   return (
     <Widget className="w-full max-w-screen-md">
       <WidgetHead>
-        <span className="title">Delete Organization</span>
+        <span className="title">{t('language.deleteOrganizationTitle')}</span>
       </WidgetHead>
       <WidgetBody className="space-y-4">
-        <p>
-          Deleting this organization will remove it and all of its projects and
-          their data. It will be permanently deleted after 24 hours.
-        </p>
+        <p>{t('language.deleteOrganizationDescription')}</p>
         {organization.deleteAt && (
           <Alert variant="destructive">
-            <AlertTitle>Organization scheduled for deletion</AlertTitle>
+            <AlertTitle>{t('language.scheduledDeletionTitle')}</AlertTitle>
             <AlertDescription>
-              This organization will be deleted on{' '}
-              <span className="font-medium">
-                {format(
+              {t('language.scheduledDeletionDescription', {
+                date: format(
                   startOfHour(addHours(organization.deleteAt, 1)),
                   'yyyy-MM-dd HH:mm:ss'
-                )}
-              </span>
-              . All of its projects and their events will be deleted.
+                ),
+              })}
             </AlertDescription>
           </Alert>
         )}
         {blockDeletion && !organization.deleteAt && (
           <Alert variant="destructive">
-            <AlertTitle>Cancel your subscription first</AlertTitle>
+            <AlertTitle>{t('language.activeSubscriptionTitle')}</AlertTitle>
             <AlertDescription>
-              This organization has an active subscription. Cancel it from the
-              billing settings before you delete the organization.
+              {t('language.activeSubscriptionDescription')}
             </AlertDescription>
           </Alert>
         )}
@@ -91,7 +87,7 @@ export default function DeleteOrganization({ organization }: Props) {
               }}
               variant="outline"
             >
-              Cancel deletion
+              {t('language.cancelDeletion')}
             </Button>
           )}
           <Button
@@ -105,7 +101,7 @@ export default function DeleteOrganization({ organization }: Props) {
             }}
             variant="destructive"
           >
-            Delete Organization
+            {t('language.deleteOrganizationTitle')}
           </Button>
         </div>
       </WidgetBody>

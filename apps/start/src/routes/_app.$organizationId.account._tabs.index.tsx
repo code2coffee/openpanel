@@ -13,6 +13,7 @@ import FullPageLoadingState from '@/components/full-page-loading-state';
 import DeleteAccount from '@/components/settings/delete-account';
 import { Button } from '@/components/ui/button';
 import { Widget, WidgetBody, WidgetHead } from '@/components/widget';
+import { useTranslation } from '@/i18n';
 import { handleError, useTRPC } from '@/integrations/trpc/react';
 
 const validator = z.object({
@@ -30,6 +31,8 @@ export const Route = createFileRoute('/_app/$organizationId/account/_tabs/')({
 function Component() {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
   const session = useSuspenseQuery(trpc.auth.session.queryOptions());
   const user = session.data?.user;
 
@@ -43,8 +46,10 @@ function Component() {
   const mutation = useMutation(
     trpc.user.update.mutationOptions({
       onSuccess: (data) => {
-        toast('Profile updated', {
-          description: 'Your profile has been updated.',
+        toast(isZh ? '个人资料已更新' : 'Profile updated', {
+          description: isZh
+            ? '你的个人资料已保存。'
+            : 'Your profile has been updated.',
         });
         queryClient.invalidateQueries(trpc.auth.session.pathFilter());
         reset({
@@ -69,22 +74,22 @@ function Component() {
       >
         <Widget className="w-full max-w-screen-md">
           <WidgetHead>
-            <span className="title">Profile</span>
+            <span className="title">{t('account.profile')}</span>
           </WidgetHead>
           <WidgetBody className="col gap-4">
             <InputWithLabel
               disabled
-              label="Email"
+              label={t('account.email')}
               readOnly
               value={user.email}
             />
             <InputWithLabel
-              label="First name"
+              label={t('account.firstName')}
               {...register('firstName')}
               defaultValue={user.firstName ?? ''}
             />
             <InputWithLabel
-              label="Last name"
+              label={t('account.lastName')}
               {...register('lastName')}
               defaultValue={user.lastName ?? ''}
             />
@@ -96,7 +101,7 @@ function Component() {
               size="sm"
               type="submit"
             >
-              Save
+              {t('common.save')}
             </Button>
           </WidgetBody>
         </Widget>

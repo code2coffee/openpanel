@@ -13,6 +13,7 @@ import { AnimatedSearchInput } from '@/components/ui/data-table/data-table-toolb
 import { TableButtons } from '@/components/ui/table';
 import { useOrganizationAccess } from '@/hooks/use-organization-access';
 import { useSearchQueryState } from '@/hooks/use-search-query-state';
+import { useTranslation } from '@/i18n';
 import { useTRPC } from '@/integrations/trpc/react';
 import { pushModal } from '@/modals';
 import { createOrganizationTitle, PAGE_TITLES } from '@/utils/title';
@@ -48,27 +49,45 @@ function OrganizationPage() {
   );
   const { isAdmin } = useOrganizationAccess(organizationId);
   const { setSearch, search } = useSearchQueryState();
+  const { locale, t } = useTranslation();
+  const isZh = locale === 'zh-CN';
 
   if (!projects?.length) {
     return (
       <div className="container p-8">
         <PageHeader
           className="mb-8"
-          description="All your projects in this workspace"
-          title="Projects"
+          description={
+            isZh
+              ? '当前工作区中的所有项目'
+              : 'All your projects in this workspace'
+          }
+          title={t('sidebar.projects')}
         />
         <EmptyState
           description={
             isAdmin
-              ? 'A project holds the data for one website or app. Create one, install the SDK, and your first events show up within minutes.'
-              : "You don't have access to any projects in this workspace yet. Ask an admin to add you to one."
+              ? isZh
+                ? '每个项目用于管理一个网站或应用的数据。创建项目并接入 SDK 后，几分钟内即可看到首批事件。'
+                : 'A project holds the data for one website or app. Create one, install the SDK, and your first events show up within minutes.'
+              : isZh
+                ? '你暂时没有当前工作区下任何项目的访问权限，请联系管理员分配。'
+                : "You don't have access to any projects in this workspace yet. Ask an admin to add you to one."
           }
           icon={FolderPlusIcon}
-          title={isAdmin ? 'Create your first project' : 'No projects yet'}
+          title={
+            isAdmin
+              ? isZh
+                ? '创建你的第一个项目'
+                : 'Create your first project'
+              : isZh
+                ? '暂无项目'
+                : 'No projects yet'
+          }
         >
           {isAdmin && (
             <Button icon={PlusIcon} onClick={() => pushModal('AddProject')}>
-              Create project
+              {t('sidebar.createProject')}
             </Button>
           )}
         </EmptyState>
@@ -80,14 +99,18 @@ function OrganizationPage() {
     <div className="container p-8">
       <PageHeader
         className="mb-8"
-        description="All your projects in this workspace"
-        title="Projects"
+        description={
+          isZh
+            ? '当前工作区中的所有项目'
+            : 'All your projects in this workspace'
+        }
+        title={t('sidebar.projects')}
       />
 
       <TableButtons>
         <AnimatedSearchInput
           onChange={setSearch}
-          placeholder="Search projects"
+          placeholder={isZh ? '搜索项目' : 'Search projects'}
           value={search}
         />
       </TableButtons>

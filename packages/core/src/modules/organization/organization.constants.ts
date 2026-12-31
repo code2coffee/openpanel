@@ -87,6 +87,10 @@ export const zUpdateMemberAccess = z.object({
 
 export const DEFAULT_TIMEZONE = 'UTC';
 
+export const ORGANIZATION_LOCALES = ['en', 'zh-CN'] as const;
+export const zOrganizationLocale = z.enum(ORGANIZATION_LOCALES);
+export type OrganizationLocale = z.infer<typeof zOrganizationLocale>;
+
 /** True when the runtime's ICU knows the zone (accepts aliases like `Etc/UTC`, `utc`). */
 export function isValidTimezone(value: string): boolean {
   try {
@@ -116,4 +120,5 @@ export const zEditOrganization = z.object({
   id: z.string().min(2).max(MAX_ID),
   name: z.string().trim().min(2).max(MAX_NAME),
   timezone: zTimezone,
+  defaultLocale: zOrganizationLocale.nullable().optional(),
 });
